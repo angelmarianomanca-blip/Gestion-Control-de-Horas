@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { COOKIE_SESION, verificarTokenSesion } from '@/lib/http/sesion';
+import { COOKIE_SESION, verificarTokenSesion } from '@/lib/http/token';
 
 const RUTAS_PUBLICAS = ['/login', '/offline', '/manifest.webmanifest', '/sw.js'];
 

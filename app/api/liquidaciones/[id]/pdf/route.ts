@@ -1,4 +1,3 @@
-import React from 'react';
 import { renderToBuffer } from '@react-pdf/renderer';
 import { ApiError } from '@/lib/errores';
 import { conRuta } from '@/lib/http/ruta';
@@ -13,7 +12,8 @@ export const GET = conRuta<{ id: string }>({}, async ({ params, usuario }) => {
     throw new ApiError(404, 'NO_ENCONTRADO', 'Liquidación no encontrada.');
   }
   const detalle = await obtenerLiquidacionPorId(usuario!, id);
-  const buffer = await renderToBuffer(React.createElement(DocumentoPdfRecibo, { data: detalle }));
+  const elemento = DocumentoPdfRecibo({ data: detalle });
+  const buffer = await renderToBuffer(elemento);
   const nombre = `prerecibo-${detalle.periodo}-${detalle.tipo}.pdf`;
 
   return new Response(new Uint8Array(buffer), {
