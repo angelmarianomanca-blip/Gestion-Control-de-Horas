@@ -1,0 +1,164 @@
+@import "tailwindcss";
+
+:root {
+  --bg-deep: #0f1719;
+  --bg-base: #141e20;
+  --bg-surface: #1a2629;
+  --bg-surface-2: #213034;
+  --bg-glass: rgba(18, 28, 30, 0.8);
+
+  --ink-primary: #f4f5f2;
+  --ink-secondary: #b4c2c3;
+  --ink-muted: #7b9092;
+  --ink-dark: #10181a;
+
+  --stark-white: #f7f7f4;
+  --amber-glow: #e0b063;
+  --amber-soft: rgba(224, 176, 99, 0.16);
+  --teal-accent: #5f949b;
+  --indigo-noct: #8c7db8;
+  --emerald-ok: #5ca684;
+  --danger: #c9645b;
+
+  --border-hairline: rgba(244, 245, 242, 0.13);
+  --border-strong: rgba(244, 245, 242, 0.42);
+  --border-amber: rgba(224, 176, 99, 0.45);
+}
+
+.light {
+  --bg-deep: #eff1ec;
+  --bg-base: #f5f6f2;
+  --bg-surface: #ffffff;
+  --bg-surface-2: #eceee8;
+  --bg-glass: rgba(255, 255, 255, 0.88);
+
+  --ink-primary: #10181a;
+  --ink-secondary: #3e4e50;
+  --ink-muted: #627476;
+  --ink-dark: #10181a;
+
+  --border-hairline: rgba(16, 24, 26, 0.14);
+  --border-strong: rgba(16, 24, 26, 0.42);
+}
+
+@layer base {
+  html,
+  body {
+    background-color: var(--bg-deep);
+    color: var(--ink-primary);
+    font-family: var(--font-montserrat), system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+}
+
+.font-editorial {
+  font-family: var(--font-cormorant), Georgia, serif;
+}
+
+.font-mono-num {
+  font-family: var(--font-jetbrains), ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.micro-label {
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+
+.sigch-bg-atmosphere {
+  background:
+    radial-gradient(ellipse 80% 45% at 85% 0%, rgba(59, 78, 80, 0.28) 0%, transparent 65%),
+    radial-gradient(ellipse 55% 40% at 10% 10%, rgba(224, 176, 99, 0.06) 0%, transparent 60%),
+    var(--bg-deep);
+}
+
+.sigch-hero-bg {
+  background-color: #162123;
+  background-image:
+    linear-gradient(100deg, rgba(14, 22, 24, 0.88) 0%, rgba(22, 34, 36, 0.56) 46%, rgba(15, 23, 25, 0.34) 100%),
+    linear-gradient(180deg, rgba(14, 22, 24, 0.55) 0%, transparent 28%, rgba(12, 18, 20, 0.88) 100%),
+    url('/hero-bg.jpg');
+  background-size: cover;
+  background-position: center;
+}
+
+.sigch-banner-bg {
+  background-image:
+    linear-gradient(105deg, rgba(16, 25, 27, 0.92) 0%, rgba(24, 37, 40, 0.78) 62%, rgba(224, 176, 99, 0.12) 100%),
+    url('/hero-bg.jpg');
+  background-size: cover;
+  background-position: center 40%;
+}
+
+/* Scrollbar sutil */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: var(--bg-deep);
+}
+::-webkit-scrollbar-thumb {
+  background: #2c3e42;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #41595e;
+}
+
+/* Shimmer animado */
+@keyframes shimmerSlide {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.sigch-shimmer {
+  background: linear-gradient(
+    90deg,
+    rgba(244, 245, 242, 0.04) 25%,
+    rgba(224, 176, 99, 0.12) 50%,
+    rgba(244, 245, 242, 0.04) 75%
+  );
+  background-size: 200% 100%;
+  animation: shimmerSlide 1.8s infinite linear;
+}
+
+/* Anillo concéntrico hero */
+@keyframes ringPulse {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.45;
+  }
+  50% {
+    transform: scale(1.1);
+    opacity: 0.85;
+  }
+}
+
+.sigch-ring-pulse {
+  animation: ringPulse 3.2s ease-in-out infinite;
+}
+
+/* Impresión limpia del pre-recibo (RF-L8) */
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .recibo-print-paper {
+    box-shadow: none !important;
+    border: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+}

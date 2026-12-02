@@ -1,0 +1,14 @@
+node_modules/
+.next/
+out/
+data/*.db
+data/*.db-journal
+data/*.db-wal
+data/*.db-shm
+.env
+.env.local
+.env.*.local
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+ejemplos/*.pdf
