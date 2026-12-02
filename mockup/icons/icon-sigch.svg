@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="35%" r="72%">
+      <stop offset="0%" stop-color="#223336"/>
+      <stop offset="100%" stop-color="#0f1719"/>
+    </radialGradient>
+    <linearGradient id="gold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f2cd8c"/>
+      <stop offset="50%" stop-color="#e0b063"/>
+      <stop offset="100%" stop-color="#b8873d"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <rect x="44" y="44" width="424" height="424" fill="none" stroke="url(#gold)" stroke-width="3" opacity="0.65"/>
+  <circle cx="256" cy="256" r="158" fill="none" stroke="url(#gold)" stroke-width="2.5" opacity="0.45"/>
+  <!-- Marcas de reloj 12, 3, 6, 9 -->
+  <line x1="256" y1="84" x2="256" y2="112" stroke="url(#gold)" stroke-width="4"/>
+  <line x1="256" y1="400" x2="256" y2="428" stroke="url(#gold)" stroke-width="4"/>
+  <line x1="84" y1="256" x2="112" y2="256" stroke="url(#gold)" stroke-width="4"/>
+  <line x1="400" y1="256" x2="428" y2="256" stroke="url(#gold)" stroke-width="4"/>
+  <!-- Monograma editorial SIGCH -->
+  <text x="256" y="294" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="196" font-weight="300" fill="#f7f7f4" letter-spacing="4">S</text>
+  <text x="256" y="366" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="24" font-weight="500" fill="#e0b063" letter-spacing="10">SIGCH</text>
+</svg>
