@@ -86,7 +86,16 @@ export function SubidorPdfHorarios({
           );
           return;
         }
-        setErrorMsg(json?.error?.message || 'Error al analizar el PDF de horarios.');
+        const detalles = Array.isArray(json?.error?.details)
+          ? (json.error.details as Array<{ campo?: string; mensaje?: string }>)
+              .slice(0, 3)
+              .map((d) => `${d.campo ? `${d.campo}: ` : ''}${d.mensaje ?? ''}`)
+              .join(' · ')
+          : '';
+        setErrorMsg(
+          (json?.error?.message || 'Error al analizar el PDF de horarios.') +
+            (detalles ? ` (${detalles})` : '')
+        );
         return;
       }
 
