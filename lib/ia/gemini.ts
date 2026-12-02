@@ -1,5 +1,5 @@
 import { GoogleGenAI, Type, type Schema } from '@google/genai';
-import type { ZodType } from 'zod';
+import type { ZodType, ZodTypeDef } from 'zod';
 import { ApiError } from '@/lib/errores';
 
 export interface InvocadorGemini {
@@ -172,7 +172,7 @@ export async function extraerJsonDePdf<T>(args: {
   pdf: Buffer;
   prompt: string;
   schema: Schema;
-  zod: ZodType<T>;
+  zod: ZodType<T, ZodTypeDef, unknown>;
 }): Promise<{ data: T; modelo: string; duracionMs: number }> {
   const apiKey = (process.env.GEMINI_API_KEY || '').trim();
   const modelo = (process.env.GEMINI_MODEL || 'gemini-2.5-flash').trim();
