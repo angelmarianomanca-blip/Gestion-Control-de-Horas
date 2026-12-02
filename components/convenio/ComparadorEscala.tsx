@@ -47,8 +47,9 @@ export function ComparadorEscala({
         toast.error(json?.error?.message || 'No se pudo confirmar la escala.');
         return;
       }
+      const escalaId = json?.escalaId ?? json?.data?.escalaId;
       toast.success('Nueva escala salarial aplicada correctamente.');
-      router.push(`/convenio/versiones/${json.data.escalaId}`);
+      router.push(escalaId ? `/convenio/versiones/${escalaId}` : '/convenio');
       router.refresh();
     } finally {
       setConfirmando(false);

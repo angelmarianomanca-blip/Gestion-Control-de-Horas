@@ -40,7 +40,7 @@ export function SimuladorCliente({
       setErrorMsg('');
       try {
         const res = await fetch(
-          `/api/liquidaciones/simulacion?periodo=${encodeURIComponent(periodo)}&tipo=${tipo}&presentismoModo=${presentismoModo}`
+          `/api/liquidaciones/simulacion?periodo=${encodeURIComponent(periodo)}&tipo=${tipo}&presentismo=${presentismoModo}`
         );
         const json = await res.json().catch(() => null);
         if (cancelado) return;
@@ -49,7 +49,7 @@ export function SimuladorCliente({
           setDetalle(null);
           return;
         }
-        setDetalle(json.data);
+        setDetalle(json?.data ?? json);
       } finally {
         if (!cancelado) setCargando(false);
       }

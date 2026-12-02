@@ -33,7 +33,11 @@ export function SubidorPdfConvenio() {
         setErrorMsg(json?.error?.message || 'No se pudo analizar el PDF de convenio.');
         return;
       }
-      const impId = json?.data?.importacion?.id;
+      const impId = json?.id ?? json?.data?.importacion?.id ?? json?.data?.id;
+      if (!impId) {
+        setErrorMsg('No se recibió el identificador de borrador.');
+        return;
+      }
       toast.success('Escala salarial extraída. Revisá la comparativa Antes vs. Después.');
       router.push(`/convenio/importar/${impId}`);
     } finally {

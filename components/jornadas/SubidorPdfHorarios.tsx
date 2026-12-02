@@ -99,14 +99,14 @@ export function SubidorPdfHorarios({
         return;
       }
 
-      const impId = json?.data?.importacion?.id;
+      const impId = json?.id ?? json?.data?.importacion?.id ?? json?.data?.id;
       if (!impId) {
         setErrorMsg('No se recibió el identificador de borrador.');
         return;
       }
 
       toast.success(
-        json?.data?.reutilizada
+        res.status === 200 || json?.data?.reutilizada
           ? 'Se abrió tu borrador existente para este PDF.'
           : 'Turnos extraídos correctamente. Revisalos antes de confirmar.'
       );

@@ -164,48 +164,10 @@ export function AppShellCliente({
         </div>
       </header>
 
-      {/* Layout híbrido: panel lateral compacto en desktop grande + contenido */}
-      <div className="flex flex-1">
-        <aside className="no-print hidden xl:flex w-56 shrink-0 flex-col justify-between border-r border-[var(--border-hairline)] bg-[var(--bg-deep)]/60 p-4">
-          <div className="space-y-1">
-            <p className="micro-label mb-3 px-2.5">Módulos</p>
-            {navItems.map((it) => {
-              const active = it.match(pathname);
-              const Icon = it.icon;
-              return (
-                <Link
-                  key={it.href}
-                  href={it.href}
-                  className={`flex items-center gap-3 border-l-2 px-3 py-2.5 text-[11px] font-medium uppercase tracking-[0.16em] transition-all ${
-                    active
-                      ? 'border-[var(--amber-glow)] bg-[var(--bg-surface)] text-[var(--ink-primary)]'
-                      : 'border-transparent text-[var(--ink-secondary)] hover:bg-[var(--bg-surface)]/50 hover:text-[var(--ink-primary)]'
-                  }`}
-                >
-                  <Icon className={`h-4 w-4 ${active ? 'text-[var(--amber-glow)]' : ''}`} />
-                  {it.label}
-                </Link>
-              );
-            })}
-          </div>
-
-          <div className="border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3.5">
-            <span className="micro-label text-[var(--amber-glow)]">Acceso rápido PDF</span>
-            <p className="mt-1 text-[11.5px] text-[var(--ink-secondary)]">
-              Subí tu planilla semanal o simulá tu quincena en segundos.
-            </p>
-            <Button asChild size="sm" variant="amber" className="mt-3 w-full">
-              <Link href="/jornadas/importar">
-                <Upload className="h-3.5 w-3.5" /> Subir PDF IA
-              </Link>
-            </Button>
-          </div>
-        </aside>
-
-        <main className="flex-1 pb-[calc(84px+env(safe-area-inset-bottom,0px))] pt-4 sm:pt-7 lg:pb-14">
-          <div className="mx-auto w-full max-w-[1320px] px-3 sm:px-7">{children}</div>
-        </main>
-      </div>
+      {/* Contenido principal con barra de navegación única superior (PC) e inferior (móvil) */}
+      <main className="flex-1 pb-[calc(84px+env(safe-area-inset-bottom,0px))] pt-4 sm:pt-7 lg:pb-14">
+        <div className="mx-auto w-full max-w-[1320px] px-3 sm:px-7">{children}</div>
+      </main>
 
       {/* Barra inferior móvil fija (Sección 4: Inicio, Subir PDF, Pre-recibo, Convenio, Más) */}
       <nav

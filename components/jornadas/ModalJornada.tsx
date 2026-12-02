@@ -127,7 +127,7 @@ export function ModalJornada({
         });
         if (res.ok) {
           const json = await res.json();
-          setPreview(json.data);
+          setPreview(json.data ?? json);
         }
       } catch {
         // Ignorar aborto

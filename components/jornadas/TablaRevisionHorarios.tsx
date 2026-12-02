@@ -123,8 +123,9 @@ export function TablaRevisionHorarios({
         toast.error(json?.error?.message || 'No se pudieron guardar los cambios.');
         return false;
       }
-      if (json?.data?.propuesta?.turnos) {
-        setTurnos(json.data.propuesta.turnos);
+      const nuevosTurnos = json?.propuesta?.turnos ?? json?.data?.propuesta?.turnos;
+      if (nuevosTurnos) {
+        setTurnos(nuevosTurnos);
       }
       if (!silencioso) toast.success('Cambios guardados y reclasificados.');
       return true;
@@ -149,7 +150,7 @@ export function TablaRevisionHorarios({
         toast.error(json?.error?.message || 'No se pudo confirmar la importación.');
         return;
       }
-      const d = json.data;
+      const d = json?.data ?? json;
       toast.success(
         `Importación confirmada: ${d.creadas} cargadas${d.omitidas ? `, ${d.omitidas} omitidas` : ''}.`
       );
