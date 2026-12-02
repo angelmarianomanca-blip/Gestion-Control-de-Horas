@@ -106,7 +106,10 @@ export function PerfilCliente({
     e.preventDefault();
     setGuardandoClave(true);
     try {
-      const res = await accionCambiarPassword({ passwordActual, passwordNueva });
+      const res = await accionCambiarPassword({
+        actual: passwordActual,
+        nueva: passwordNueva
+      });
       if (!res.ok) {
         toast.error(res.error.message);
         return;
