@@ -43,7 +43,14 @@ export function PerfilCliente({
   const [nuevoAlias, setNuevoAlias] = useState('');
   const [legajo, setLegajo] = useState(perfil?.legajo ?? '');
   const [cuil, setCuil] = useState(perfil?.cuil ?? '');
-  const [codigoPuesto, setCodigoPuesto] = useState(String(perfil?.codigoPuesto ?? 29));
+  const codigosMc = new Set<number>(CATEGORIAS_MCDONALDS.map((c) => c.codigo));
+  const [codigoPuesto, setCodigoPuesto] = useState(
+    String(
+      perfil?.codigoPuesto && codigosMc.has(perfil.codigoPuesto)
+        ? perfil.codigoPuesto
+        : 29
+    )
+  );
   const [fechaIngreso, setFechaIngreso] = useState(perfil?.fechaIngreso ?? '2022-01-15');
   const [jornada, setJornada] = useState<'completa' | 'parcial'>(perfil?.jornada ?? 'parcial');
   const [obraSocial, setObraSocial] = useState(perfil?.obraSocial ?? 'O.S.P.F. — Pasteleros');
@@ -55,8 +62,6 @@ export function PerfilCliente({
 
   const [modalAppOpen, setModalAppOpen] = useState(false);
 
-  const codigosMc = new Set<number>(CATEGORIAS_MCDONALDS.map((c) => c.codigo));
-  const otrosPuestos = puestosDisponibles.filter((p) => !codigosMc.has(p.codigo));
   const cuilValido = validarCuil(cuil);
 
   const agregarAlias = () => {
@@ -144,31 +149,20 @@ export function PerfilCliente({
                 />
               </CampoFormulario>
 
-              <CampoFormulario label="Categoría / Puesto CCT 329/2000 *">
+              <CampoFormulario label="Categoría McDonald's (CCT 329/2000) *">
                 <SelectNative
                   value={codigoPuesto}
                   onChange={(e) => setCodigoPuesto(e.target.value)}
                 >
-                  <optgroup label="Categorías McDonald's (Servicios Rápidos)">
-                    {CATEGORIAS_MCDONALDS.map((c) => {
-                      const opt = puestosDisponibles.find((p) => p.codigo === c.codigo);
-                      return (
-                        <option key={c.codigo} value={c.codigo}>
-                          {c.etiqueta} (Cód. {c.codigo})
-                          {opt ? ` — ${formatearPesos(opt.valorHora)}/h` : ''}
-                        </option>
-                      );
-                    })}
-                  </optgroup>
-                  {otrosPuestos.length > 0 && (
-                    <optgroup label="Otros puestos CCT 329/2000">
-                      {otrosPuestos.map((p) => (
-                        <option key={p.codigo} value={p.codigo}>
-                          {p.codigo} · {p.nombre} — {formatearPesos(p.valorHora)}/h
-                        </option>
-                      ))}
-                    </optgroup>
-                  )}
+                  {CATEGORIAS_MCDONALDS.map((c) => {
+                    const opt = puestosDisponibles.find((p) => p.codigo === c.codigo);
+                    return (
+                      <option key={c.codigo} value={c.codigo}>
+                        {c.etiqueta} (Cód. {c.codigo})
+                        {opt ? ` — ${formatearPesos(opt.valorHora)}/h` : ''}
+                      </option>
+                    );
+                  })}
                 </SelectNative>
               </CampoFormulario>
             </div>

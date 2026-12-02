@@ -7,8 +7,8 @@ import type { ResultadoClasificacionJornada } from './clasificador-jornada';
 export const CATEGORIAS_MCDONALDS = [
   {
     codigo: 28,
-    nombreCorto: 'Empleado Principiante (Principal)',
-    etiqueta: 'Empleado Principal / Principiante',
+    nombreCorto: 'Empleado Principal',
+    etiqueta: 'Empleado Principal',
     descripcion: 'Cód. 28 · Categoría Principal'
   },
   {

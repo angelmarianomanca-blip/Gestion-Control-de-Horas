@@ -10,8 +10,11 @@ import { Input } from '@/components/ui/input';
 import { PaginaAnimada } from '@/components/ui/motion';
 import { EncabezadoPagina } from '@/components/compartidos/EncabezadoPagina';
 import { ModalNuevaEscala } from './ModalNuevaEscala';
+import { CATEGORIAS_MCDONALDS } from '@/lib/dominio/motor-liquidacion';
 import { formatearFecha, formatearPesos, formatearPorcentajeBp } from '@/lib/formato';
 import type { EscalaDetalle } from '@/lib/servicios/escalas';
+
+const CODIGOS_MC = new Set<number>(CATEGORIAS_MCDONALDS.map((c) => c.codigo));
 
 export function TablaEscala({
   escala,
@@ -25,17 +28,21 @@ export function TablaEscala({
   tituloKicker?: string;
 }) {
   const [busqueda, setBusqueda] = useState('');
+  const [soloMcDonalds, setSoloMcDonalds] = useState(true);
   const [modalNuevaOpen, setModalNuevaOpen] = useState(false);
 
   const filasFiltradas = useMemo(() => {
     const q = busqueda.trim().toLowerCase();
-    if (!q) return escala.filas;
-    return escala.filas.filter((f) =>
-      f.puestos.some(
+    return escala.filas.filter((f) => {
+      if (soloMcDonalds && !f.puestos.some((p) => CODIGOS_MC.has(p.codigo))) {
+        return false;
+      }
+      if (!q) return true;
+      return f.puestos.some(
         (p) => p.nombre.toLowerCase().includes(q) || String(p.codigo).includes(q)
-      )
-    );
-  }, [escala.filas, busqueda]);
+      );
+    });
+  }, [escala.filas, busqueda, soloMcDonalds]);
 
   return (
     <PaginaAnimada className="space-y-5">
@@ -116,18 +123,33 @@ export function TablaEscala({
         </Card>
       </div>
 
-      {/* Buscador */}
+      {/* Buscador y filtro McDonald's */}
       <Card className="flex flex-wrap items-center justify-between gap-3 p-4">
         <div className="relative min-w-[240px] flex-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--ink-muted)]" />
           <Input
             className="pl-9"
-            placeholder="Buscar puesto o código (ej. Empleado A, 29, Cajero)..."
+            placeholder="Buscar categoría (Empleado Principal, Empleado A, Empleado B)..."
             value={busqueda}
             onChange={(e) => setBusqueda(e.target.value)}
           />
         </div>
-        <span className="micro-label">{filasFiltradas.length} categorías salariales</span>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            size="sm"
+            variant={soloMcDonalds ? 'amber' : 'ghost'}
+            onClick={() => setSoloMcDonalds(true)}
+          >
+            Solo McDonald&apos;s (3)
+          </Button>
+          <Button
+            size="sm"
+            variant={!soloMcDonalds ? 'default' : 'ghost'}
+            onClick={() => setSoloMcDonalds(false)}
+          >
+            Escala completa CCT ({escala.filas.length})
+          </Button>
+        </div>
       </Card>
 
       {/* Tabla de categorías */}
@@ -162,14 +184,20 @@ export function TablaEscala({
                   </td>
                   <td className="px-4 py-3.5">
                     <div className="flex flex-wrap gap-1.5">
-                      {f.puestos.map((p) => (
-                        <Badge
-                          key={p.codigo}
-                          variant={p.codigo === codigoPuestoUsuario ? 'white' : 'default'}
-                        >
-                          {p.codigo} · {p.nombre}
-                        </Badge>
-                      ))}
+                      {(soloMcDonalds
+                        ? f.puestos.filter((p) => CODIGOS_MC.has(p.codigo))
+                        : f.puestos
+                      ).map((p) => {
+                        const mc = CATEGORIAS_MCDONALDS.find((c) => c.codigo === p.codigo);
+                        return (
+                          <Badge
+                            key={p.codigo}
+                            variant={p.codigo === codigoPuestoUsuario ? 'white' : 'default'}
+                          >
+                            {p.codigo} · {soloMcDonalds && mc ? mc.etiqueta : p.nombre}
+                          </Badge>
+                        );
+                      })}
                     </div>
                   </td>
                   <td className="font-mono-num px-4 py-3.5 text-right">
