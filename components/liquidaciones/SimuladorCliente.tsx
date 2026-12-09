@@ -79,14 +79,14 @@ export function SimuladorCliente({
   return (
     <PaginaAnimada className="space-y-5">
       <EncabezadoPagina
-        kicker="Motor de cálculo CCT 329/2000 en vivo"
-        titulo="Simulador de Pre-Recibo"
-        descripcion="Probá cómo impactan tus jornadas, horas extras con gerente y presentismo sin guardar todavía un borrador."
+        kicker="Cálculo en vivo"
+        titulo="Simulador de Recibo"
+        descripcion="Probá cómo impactan tus jornadas, horas extras con gerente y presentismo antes de emitir tu recibo."
         acciones={
           <>
-            <Button asChild variant="ghost">
+            <Button asChild variant="banner">
               <Link href="/liquidaciones">
-                <ArrowLeft className="h-3.5 w-3.5" /> Volver a liquidaciones
+                <ArrowLeft className="h-3.5 w-3.5" /> Volver a recibos
               </Link>
             </Button>
             <Button

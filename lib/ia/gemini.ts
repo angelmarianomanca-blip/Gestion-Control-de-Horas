@@ -6,6 +6,7 @@ export interface InvocadorGemini {
   generarJson(args: {
     modelo: string;
     pdfBase64: string;
+    mimeType?: string;
     prompt: string;
     responseSchema: Schema;
     signal: AbortSignal;
@@ -135,7 +136,7 @@ function esperar(ms: number) {
 function crearInvocadorReal(apiKey: string): InvocadorGemini {
   const ai = new GoogleGenAI({ apiKey });
   return {
-    async generarJson({ modelo, pdfBase64, prompt, responseSchema }) {
+    async generarJson({ modelo, pdfBase64, mimeType, prompt, responseSchema }) {
       const response = await ai.models.generateContent({
         model: modelo,
         contents: [
@@ -144,7 +145,7 @@ function crearInvocadorReal(apiKey: string): InvocadorGemini {
             parts: [
               {
                 inlineData: {
-                  mimeType: 'application/pdf',
+                  mimeType: mimeType || 'application/pdf',
                   data: pdfBase64
                 }
               },
@@ -170,6 +171,7 @@ function crearInvocadorReal(apiKey: string): InvocadorGemini {
  */
 export async function extraerJsonDePdf<T>(args: {
   pdf: Buffer;
+  mimeType?: string;
   prompt: string;
   schema: Schema;
   zod: ZodType<T, ZodTypeDef, unknown>;
@@ -199,6 +201,7 @@ export async function extraerJsonDePdf<T>(args: {
       textoCrudo = await invocador.generarJson({
         modelo,
         pdfBase64,
+        mimeType: args.mimeType || 'application/pdf',
         prompt: args.prompt,
         responseSchema: args.schema,
         signal: controller.signal

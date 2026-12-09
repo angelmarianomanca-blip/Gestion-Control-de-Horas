@@ -9,7 +9,6 @@ export const dynamic = 'force-dynamic';
 export default async function PaginaImportarConvenio() {
   const usuario = await obtenerUsuarioSesion();
   if (!usuario) redirect('/login');
-  if (usuario.rol !== 'admin') redirect('/convenio');
 
   return (
     <Contenedor>

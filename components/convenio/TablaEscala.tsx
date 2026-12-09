@@ -20,7 +20,7 @@ export function TablaEscala({
   escala,
   codigoPuestoUsuario,
   esAdmin,
-  tituloKicker = 'Convenio Colectivo de Trabajo 329/2000 · Rama Servicios Rápidos'
+  tituloKicker = 'Escala Salarial Vigente'
 }: {
   escala: EscalaDetalle;
   codigoPuestoUsuario?: number | null;
@@ -49,50 +49,48 @@ export function TablaEscala({
       <EncabezadoPagina
         kicker={tituloKicker}
         titulo={escala.nombre}
-        descripcion={`Vigencia desde ${escala.vigenciaDesde} · Origen: ${escala.origen.toUpperCase()} · Convenio ${escala.convenio}`}
+        descripcion={`Vigencia desde ${escala.vigenciaDesde} · Subí la nueva escala oficial del gremio cuando haya actualización paritaria.`}
         acciones={
           <>
-            <Button asChild variant="default">
+            <Button asChild variant="amber">
+              <Link href="/convenio/importar">
+                <FileUp className="h-3.5 w-3.5" /> Actualizar escala (PDF / Foto)
+              </Link>
+            </Button>
+            <Button asChild variant="banner">
               <Link href="/convenio/versiones">
-                <History className="h-3.5 w-3.5" /> Historial de versiones
+                <History className="h-3.5 w-3.5" /> Historial
               </Link>
             </Button>
             {esAdmin && (
-              <>
-                <Button asChild variant="amber">
-                  <Link href="/convenio/importar">
-                    <FileUp className="h-3.5 w-3.5" /> Importar PDF convenio
-                  </Link>
-                </Button>
-                <Button variant="primary" onClick={() => setModalNuevaOpen(true)}>
-                  <Plus className="h-3.5 w-3.5" /> Nueva versión manual
-                </Button>
-              </>
+              <Button variant="banner" onClick={() => setModalNuevaOpen(true)}>
+                <Plus className="h-3.5 w-3.5" /> Nueva manual
+              </Button>
             )}
           </>
         }
       />
 
-      {/* Parámetros globales CCT 329/2000 */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+      {/* Parámetros globales con contraste adaptado a claro/oscuro */}
+      <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-5">
         <Card className="p-4">
           <span className="micro-label">Adic. Nocturno / h</span>
-          <p className="font-mono-num mt-1 text-xl font-medium text-[#beb2e3]">
+          <p className="font-mono-num mt-1 text-xl font-semibold text-[var(--accent-indigo)]">
             {formatearPesos(escala.parametros.adicNocturnoHora)}
           </p>
           <span className="font-mono-num text-[11px] text-[var(--ink-muted)]">
-            NR: {formatearPesos(escala.parametros.adicNocturnoNoRemHora)}/h
+            No rem: {formatearPesos(escala.parametros.adicNocturnoNoRemHora)}/h
           </span>
         </Card>
         <Card className="p-4">
-          <span className="micro-label">Presentismo Art. 50</span>
-          <p className="font-mono-num mt-1 text-xl font-medium text-[#8ad1af]">
+          <span className="micro-label">Presentismo</span>
+          <p className="font-mono-num mt-1 text-xl font-semibold text-[var(--accent-emerald)]">
             {formatearPorcentajeBp(escala.parametros.pctPresentismo)}
           </p>
         </Card>
         <Card className="p-4">
-          <span className="micro-label">Antigüedad Art. 51</span>
-          <p className="font-mono-num mt-1 text-xl font-medium">
+          <span className="micro-label">Antigüedad</span>
+          <p className="font-mono-num mt-1 text-xl font-semibold text-[var(--ink-primary)]">
             {formatearPorcentajeBp(escala.parametros.pctAntiguedadPorAnio)} / año
           </p>
           <span className="text-[11px] text-[var(--ink-muted)]">
@@ -101,12 +99,12 @@ export function TablaEscala({
         </Card>
         <Card className="p-4">
           <span className="micro-label">Recargo Feriado</span>
-          <p className="font-mono-num mt-1 text-xl font-medium text-[var(--amber-glow)]">
+          <p className="font-mono-num mt-1 text-xl font-semibold text-[var(--amber-glow)]">
             +{formatearPorcentajeBp(escala.parametros.pctRecargoFeriado)}
           </p>
         </Card>
         <Card className="col-span-2 p-4 lg:col-span-1">
-          <span className="micro-label">Estado de versión</span>
+          <span className="micro-label">Estado</span>
           <div className="mt-2 flex flex-wrap gap-1.5">
             <Badge variant={escala.activa ? 'emerald' : 'danger'}>
               {escala.activa ? 'Activa' : 'Inactiva'}
@@ -118,17 +116,17 @@ export function TablaEscala({
             )}
           </div>
           <span className="mt-1 block text-[11px] text-[var(--ink-muted)]">
-            Creada {formatearFecha(escala.createdAt)}
+            Cargada {formatearFecha(escala.createdAt)}
           </span>
         </Card>
       </div>
 
-      {/* Buscador y filtro McDonald's */}
+      {/* Buscador y filtro */}
       <Card className="flex flex-wrap items-center justify-between gap-3 p-4">
         <div className="relative min-w-[240px] flex-1">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--ink-muted)]" />
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--ink-muted)]" />
           <Input
-            className="pl-9"
+            className="pl-10"
             placeholder="Buscar categoría (Empleado Principal, Empleado A, Empleado B)..."
             value={busqueda}
             onChange={(e) => setBusqueda(e.target.value)}
@@ -140,14 +138,14 @@ export function TablaEscala({
             variant={soloMcDonalds ? 'amber' : 'ghost'}
             onClick={() => setSoloMcDonalds(true)}
           >
-            Solo McDonald&apos;s (3)
+            Mis categorías (3)
           </Button>
           <Button
             size="sm"
             variant={!soloMcDonalds ? 'default' : 'ghost'}
             onClick={() => setSoloMcDonalds(false)}
           >
-            Escala completa CCT ({escala.filas.length})
+            Escala completa ({escala.filas.length})
           </Button>
         </div>
       </Card>
@@ -156,9 +154,9 @@ export function TablaEscala({
       <Card className="overflow-x-auto p-0">
         <table className="w-full min-w-[680px] border-collapse text-left text-[13px]">
           <thead>
-            <tr className="border-b border-[var(--border-hairline)] bg-[var(--bg-deep)] text-[9.5px] uppercase tracking-[0.18em] text-[var(--ink-secondary)]">
+            <tr className="border-b border-[var(--border-hairline)] bg-[var(--bg-deep)] text-[9.5px] uppercase tracking-[0.16em] text-[var(--ink-secondary)]">
               <th className="px-4 py-3">#</th>
-              <th className="px-4 py-3">Puestos / Códigos</th>
+              <th className="px-4 py-3">Categoría</th>
               <th className="px-4 py-3 text-right">Básico Mensual</th>
               <th className="px-4 py-3 text-right">No Rem. Mensual</th>
               <th className="px-4 py-3 text-right">Valor Hora</th>
@@ -175,7 +173,7 @@ export function TablaEscala({
                   key={f.orden}
                   className={
                     esMiFila
-                      ? 'border-l-2 border-l-[var(--amber-glow)] bg-[var(--amber-soft)]/70'
+                      ? 'bg-[var(--amber-soft)]'
                       : 'hover:bg-[var(--bg-elevated)]/65'
                   }
                 >

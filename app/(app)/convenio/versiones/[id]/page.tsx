@@ -35,7 +35,7 @@ export default async function PaginaDetalleEscala({
         escala={escala}
         codigoPuestoUsuario={perfil?.codigoPuesto ?? null}
         esAdmin={usuario.rol === 'admin'}
-        tituloKicker={`Versión histórica #${escala.id} · CCT ${escala.convenio}`}
+        tituloKicker={`Versión histórica #${escala.id}`}
       />
     </Contenedor>
   );

@@ -92,13 +92,13 @@ export function LiquidacionesCliente({
         descripcion="Emití borradores quincenales, compará contra tu recibo oficial, cerrá períodos y descargá el PDF con anexo de extras."
         acciones={
           <>
-            <Button asChild variant="default">
+            <Button asChild variant="banner">
               <Link href="/liquidaciones/simulador">
                 <Calculator className="h-3.5 w-3.5" /> Simulador en vivo
               </Link>
             </Button>
             <Button variant="amber" onClick={() => setModalOpen(true)}>
-              <Plus className="h-3.5 w-3.5" /> Emitir liquidación
+              <Plus className="h-3.5 w-3.5" /> Emitir recibo
             </Button>
           </>
         }
@@ -277,7 +277,7 @@ export function LiquidacionesCliente({
                 </SelectNative>
               </CampoFormulario>
             </div>
-            <CampoFormulario label="Presentismo (Art. 50 CCT 329/2000)">
+            <CampoFormulario label="Presentismo">
               <SelectNative
                 value={presentismoModo}
                 onChange={(e) => setPresentismoModo(e.target.value as 'auto' | 'si' | 'no')}

@@ -54,7 +54,7 @@ export function AuditoriaCliente({
         titulo="Registro de Auditoría"
         descripcion="Cada operación relevante registra actor, entidad, acción y estado Antes / Después en la misma transacción."
         acciones={
-          <Button asChild variant="ghost">
+          <Button asChild variant="banner">
             <Link href="/usuarios">
               <ArrowLeft className="h-3.5 w-3.5" /> Volver a usuarios
             </Link>

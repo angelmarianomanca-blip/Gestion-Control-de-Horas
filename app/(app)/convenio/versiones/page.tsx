@@ -23,23 +23,21 @@ export default async function PaginaVersionesConvenio() {
     <Contenedor>
       <Pila>
         <EncabezadoPagina
-          kicker="Historial paritario CCT 329/2000"
+          kicker="Historial paritario"
           titulo="Versiones de Escala Salarial"
-          descripcion="Cada versión conserva su vigencia histórica para respetar los cálculos cerrados."
+          descripcion="Cada versión conserva su vigencia histórica para respetar los recibos cerrados."
           acciones={
             <>
-              <Button asChild variant="ghost">
+              <Button asChild variant="banner">
                 <Link href="/convenio">
                   <ArrowLeft className="h-3.5 w-3.5" /> Escala vigente
                 </Link>
               </Button>
-              {usuario.rol === 'admin' && (
-                <Button asChild variant="amber">
-                  <Link href="/convenio/importar">
-                    <FileUp className="h-3.5 w-3.5" /> Importar PDF
-                  </Link>
-                </Button>
-              )}
+              <Button asChild variant="amber">
+                <Link href="/convenio/importar">
+                  <FileUp className="h-3.5 w-3.5" /> Actualizar escala (PDF / Foto)
+                </Link>
+              </Button>
             </>
           }
         />

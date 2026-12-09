@@ -24,7 +24,6 @@ import { Input, SelectNative } from '@/components/ui/input';
 import { ItemAnimado, ListaEscalonada, PaginaAnimada } from '@/components/ui/motion';
 import { EncabezadoPagina } from '@/components/compartidos/EncabezadoPagina';
 import { DialogoConfirmacion, EstadoVacio } from '@/components/compartidos/Estados';
-import { SelectorCategoriaMc } from '@/components/compartidos/SelectorCategoriaMc';
 import { ModalJornada } from './ModalJornada';
 import {
   formatearFecha,
@@ -34,17 +33,6 @@ import {
   formatearPesos
 } from '@/lib/formato';
 import type { JornadaPublica } from '@/lib/servicios/jornadas';
-
-interface PerfilPlano {
-  nombrePlanilla: string;
-  aliasPlanilla: string[];
-  legajo: string | null;
-  cuil: string | null;
-  codigoPuesto: number;
-  fechaIngreso: string;
-  jornada: 'completa' | 'parcial';
-  obraSocial: string;
-}
 
 const ETIQUETA_TIPO: Record<JornadaPublica['tipo'], string> = {
   trabajada: 'Trabajada',
@@ -63,9 +51,7 @@ function cambiarMes(mes: string, delta: number): string {
 export function JornadasCliente({
   mes,
   jornadas,
-  resumen,
-  perfilCompleto,
-  valoresHoraMc
+  resumen
 }: {
   mes: string;
   jornadas: JornadaPublica[];
@@ -78,8 +64,6 @@ export function JornadasCliente({
     centesimasTotales: number;
     importeEstimadoTotal: number;
   };
-  perfilCompleto: PerfilPlano | null;
-  valoresHoraMc: Record<number, number>;
 }) {
   const router = useRouter();
   const [filtroTipo, setFiltroTipo] = useState<string>('todos');
@@ -128,15 +112,15 @@ export function JornadasCliente({
       <EncabezadoPagina
         kicker="Control de asistencia y extras"
         titulo={`Jornadas · ${formatearPeriodo(mes)}`}
-        descripcion="Registrá turnos en formato 24h, agregá minutos extra solicitados antes o después y anotá el gerente autorizante."
+        descripcion="Registrá turnos en formato 24h, anotá horas extras antes o después (ej. 1:30) y el gerente que te las pidió."
         acciones={
           <>
-            <div className="flex items-center border border-[var(--stark-white)] bg-[var(--stark-white)] text-[var(--ink-dark)]">
+            <div className="flex items-center overflow-hidden rounded-xl bg-[#f7f7f4] text-[#10181a] shadow-sm">
               <button
                 type="button"
                 aria-label="Mes anterior"
                 onClick={() => router.push(`/jornadas?mes=${cambiarMes(mes, -1)}`)}
-                className="grid h-10 w-10 cursor-pointer place-items-center transition-colors hover:bg-[var(--amber-glow)]"
+                className="grid h-10 w-10 cursor-pointer place-items-center transition-colors hover:bg-[#e0b063]"
               >
                 <ArrowLeft className="h-4 w-4" />
               </button>
@@ -147,7 +131,7 @@ export function JornadasCliente({
                 type="button"
                 aria-label="Mes siguiente"
                 onClick={() => router.push(`/jornadas?mes=${cambiarMes(mes, 1)}`)}
-                className="grid h-10 w-10 cursor-pointer place-items-center transition-colors hover:bg-[var(--amber-glow)]"
+                className="grid h-10 w-10 cursor-pointer place-items-center transition-colors hover:bg-[#e0b063]"
               >
                 <ArrowRight className="h-4 w-4" />
               </button>
@@ -162,20 +146,18 @@ export function JornadasCliente({
               <Plus className="h-3.5 w-3.5" />
               Nueva jornada
             </Button>
-            <Button asChild variant="default">
+            <Button asChild variant="banner">
               <Link href="/jornadas/importar">
                 <FileUp className="h-3.5 w-3.5" />
-                Importar PDF
+                Cargar PDF / Foto
               </Link>
             </Button>
           </>
         }
       />
 
-      <SelectorCategoriaMc perfil={perfilCompleto} valoresHoraPorCodigo={valoresHoraMc} />
-
       {/* Resumen compacto del mes */}
-      <ListaEscalonada className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <ListaEscalonada className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
         <ItemAnimado>
           <Card className="p-4">
             <span className="micro-label">Turnos trabajados</span>
@@ -192,22 +174,22 @@ export function JornadasCliente({
         </ItemAnimado>
         <ItemAnimado>
           <Card className="p-4">
-            <span className="micro-label">Noct. / Fer. / Adic.</span>
+            <span className="micro-label">Noct. / Fer. / Extras</span>
             <p className="font-mono-num mt-1 text-sm text-[var(--ink-secondary)]">
               {formatearMinutos(resumen.minutosNocturnos)} ·{' '}
               <span className="text-[var(--amber-glow)]">
                 {formatearMinutos(resumen.minutosFeriado)}
               </span>{' '}
               ·{' '}
-              <span className="text-[#8ad1af]">
+              <span className="text-[var(--accent-emerald)]">
                 {formatearMinutos(resumen.minutosAdicionales)}
               </span>
             </p>
           </Card>
         </ItemAnimado>
         <ItemAnimado>
-          <Card className="border-l-2 border-l-[var(--amber-glow)] p-4">
-            <span className="micro-label text-[var(--amber-glow)]">Importe estimado mes</span>
+          <Card className="p-4">
+            <span className="micro-label text-[var(--amber-glow)]">Estimado mes</span>
             <p className="font-mono-num mt-1 text-2xl font-medium text-[var(--amber-glow)]">
               {formatearPesos(resumen.importeEstimadoTotal)}
             </p>
@@ -218,9 +200,9 @@ export function JornadasCliente({
       {/* Filtros */}
       <Card className="flex flex-wrap items-center gap-3 p-4">
         <div className="relative min-w-[210px] flex-1">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--ink-muted)]" />
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--ink-muted)]" />
           <Input
-            className="pl-9"
+            className="pl-10"
             placeholder="Buscar por gerente, feriado u observación..."
             value={busqueda}
             onChange={(e) => setBusqueda(e.target.value)}
@@ -252,7 +234,7 @@ export function JornadasCliente({
       {filtradas.length === 0 ? (
         <EstadoVacio
           titulo="Sin jornadas registradas"
-          descripcion="Cargá una jornada manual o importá tu planilla de horarios en PDF."
+          descripcion="Cargá una jornada manual o subí tu horario semanal en PDF o foto."
           accion={
             <div className="flex flex-wrap justify-center gap-2.5">
               <Button
@@ -266,7 +248,7 @@ export function JornadasCliente({
               </Button>
               <Button asChild variant="default">
                 <Link href="/jornadas/importar">
-                  <FileUp className="h-3.5 w-3.5" /> Importar PDF
+                  <FileUp className="h-3.5 w-3.5" /> Cargar PDF / Foto
                 </Link>
               </Button>
             </div>
@@ -274,11 +256,10 @@ export function JornadasCliente({
         />
       ) : (
         <>
-          {/* Tabla escritorio (md+) */}
           <Card className="hidden overflow-x-auto p-0 md:block">
             <table className="w-full border-collapse text-left text-[13px]">
               <thead>
-                <tr className="border-b border-[var(--border-hairline)] bg-[var(--bg-deep)] text-[9.5px] uppercase tracking-[0.18em] text-[var(--ink-secondary)]">
+                <tr className="border-b border-[var(--border-hairline)] bg-[var(--bg-deep)] text-[9.5px] uppercase tracking-[0.16em] text-[var(--ink-secondary)]">
                   <th className="px-4 py-3">Fecha</th>
                   <th className="px-4 py-3">Planilla / Real</th>
                   <th className="px-4 py-3">Extras y Gerente</th>
@@ -302,7 +283,7 @@ export function JornadasCliente({
                           {j.esFeriado && (
                             <Badge variant="amber">★ {j.nombreFeriado || 'Feriado'}</Badge>
                           )}
-                          {j.origen === 'pdf_ia' && <Badge variant="indigo">PDF</Badge>}
+                          {j.origen === 'pdf_ia' && <Badge variant="indigo">Archivo</Badge>}
                         </div>
                       </td>
 
@@ -312,7 +293,9 @@ export function JornadasCliente({
                             <div className="font-mono-num font-medium text-[var(--ink-primary)]">
                               {j.inicio} – {j.fin}
                               {j.cruzaMedianoche && (
-                                <span className="ml-1 text-[11px] text-[#beb2e3]">(+1d)</span>
+                                <span className="ml-1 text-[11px] text-[var(--accent-indigo)]">
+                                  (+1d)
+                                </span>
                               )}
                             </div>
                             {j.programadoInicio &&
@@ -334,11 +317,7 @@ export function JornadasCliente({
                         {extMin > 0 || j.gerenteAutoriza ? (
                           <div className="space-y-1">
                             {extMin > 0 && (
-                              <Badge variant="amber">
-                                +{formatearMinutos(extMin)}
-                                {j.extrasAntesMin > 0 ? ` · -${j.extrasAntesMin}m` : ''}
-                                {j.extrasDespuesMin > 0 ? ` · +${j.extrasDespuesMin}m` : ''}
-                              </Badge>
+                              <Badge variant="amber">+{formatearMinutos(extMin)}</Badge>
                             )}
                             {j.gerenteAutoriza && (
                               <div className="flex items-center gap-1 text-xs text-[var(--ink-primary)]">
@@ -356,7 +335,7 @@ export function JornadasCliente({
                         <div className="font-medium">{formatearHoras(j.centesimasTotales)}</div>
                         <div className="text-[11px] text-[var(--ink-secondary)]">
                           {j.centesimasNocturnas > 0 && (
-                            <span className="text-[#beb2e3]">
+                            <span className="text-[var(--accent-indigo)]">
                               N:{formatearHoras(j.centesimasNocturnas)}{' '}
                             </span>
                           )}
@@ -366,8 +345,8 @@ export function JornadasCliente({
                             </span>
                           )}
                           {j.centesimasAdicionales > 0 && (
-                            <span className="text-[#8ad1af]">
-                              A:{formatearHoras(j.centesimasAdicionales)}
+                            <span className="text-[var(--accent-emerald)]">
+                              E:{formatearHoras(j.centesimasAdicionales)}
                             </span>
                           )}
                         </div>
@@ -413,7 +392,7 @@ export function JornadasCliente({
             </table>
           </Card>
 
-          {/* Tarjetas táctiles móvil (< md) */}
+          {/* Tarjetas móvil */}
           <div className="space-y-3 md:hidden">
             {filtradas.map((j) => {
               const extMin = j.extrasAntesMin + j.extrasDespuesMin;
@@ -453,7 +432,7 @@ export function JornadasCliente({
                   )}
 
                   {(extMin > 0 || j.gerenteAutoriza) && (
-                    <div className="mt-2.5 border border-[var(--border-amber)] bg-[var(--amber-soft)] px-3 py-2 text-xs">
+                    <div className="mt-2.5 rounded-xl bg-[var(--amber-soft)] px-3 py-2 text-xs">
                       <span className="font-medium text-[var(--amber-glow)]">
                         +{formatearMinutos(extMin)} extra
                       </span>

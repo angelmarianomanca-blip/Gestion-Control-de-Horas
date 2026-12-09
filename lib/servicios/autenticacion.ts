@@ -69,11 +69,11 @@ export async function obtenerResumenUsuario(usuario: UsuarioSesion) {
     perfilCompleto: Boolean(perfil && perfil.codigoPuesto && perfil.fechaIngreso),
     perfil: perfil
       ? {
-          nombrePlanilla: perfil.nombrePlanilla,
-          codigoPuesto: perfil.codigoPuesto,
-          fechaIngreso: perfil.fechaIngreso,
-          jornada: perfil.jornada
-        }
+        nombrePlanilla: perfil.nombrePlanilla,
+        codigoPuesto: perfil.codigoPuesto,
+        fechaIngreso: perfil.fechaIngreso,
+        jornada: perfil.jornada
+      }
       : null
   };
 }

@@ -210,3 +210,94 @@ export function numeroALetrasPesos(centavos: number): string {
   }
   return partes.join(' ').trim();
 }
+
+/**
+ * Parsea una duración de horas extras ingresada como "1:30", "0:45", "90", "1h 30m" o "2h".
+ * Devuelve los minutos enteros (0..480) o un mensaje de error claro para el usuario.
+ */
+export function parsearDuracionExtra(
+  raw: string
+): { ok: true; minutos: number } | { ok: false; error: string } {
+  const s = raw.trim().toLowerCase();
+  if (!s || s === '0' || s === '0:00' || s === '00:00') {
+    return { ok: true, minutos: 0 };
+  }
+
+  // Formato HH:mm o H:mm (también tolera punto como 1.30)
+  const hm = /^(\d{1,2})[:.](\d{1,2})$/.exec(s);
+  if (hm) {
+    const h = Number(hm[1]);
+    const m = Number(hm[2]);
+    if (m >= 60) {
+      return {
+        ok: false,
+        error: 'Los minutos después de ":" deben ir de 00 a 59 (ej. 1:30).'
+      };
+    }
+    const total = h * 60 + m;
+    if (total > 480) {
+      return { ok: false, error: 'El máximo de horas extras por tramo es 8:00 (480 min).' };
+    }
+    return { ok: true, minutos: total };
+  }
+
+  // Formato solo minutos (ej. "45", "90", "30 min", "30m")
+  const soloMin = /^(\d{1,3})\s*(min|m)?$/.exec(s);
+  if (soloMin) {
+    const total = Number(soloMin[1]);
+    if (total > 480) {
+      return { ok: false, error: 'El máximo permitido es 480 minutos (8:00).' };
+    }
+    return { ok: true, minutos: total };
+  }
+
+  // Formato "1h", "2h 15m", "1 h 30 min"
+  const textoHm = /^(\d{1,2})\s*h(?:oras?)?(?:\s*(\d{1,2})\s*(?:m|min)?)?$/.exec(s);
+  if (textoHm) {
+    const h = Number(textoHm[1]);
+    const m = textoHm[2] ? Number(textoHm[2]) : 0;
+    if (m >= 60) {
+      return { ok: false, error: 'Los minutos deben ser menores a 60 (ej. 1h 30m).' };
+    }
+    const total = h * 60 + m;
+    if (total > 480) {
+      return { ok: false, error: 'El máximo permitido es 8:00 (480 min).' };
+    }
+    return { ok: true, minutos: total };
+  }
+
+  return {
+    ok: false,
+    error: 'Formato inválido. Escribí como horas:minutos (ej. 1:30 o 0:45) o en minutos (ej. 45).'
+  };
+}
+
+/**
+ * Formatea minutos de extras a formato legible HH:mm para inputs (0 -> "", 90 -> "1:30", 45 -> "0:45").
+ */
+export function formatearExtraParaInput(minutos: number): string {
+  const m = Math.max(0, Math.round(minutos || 0));
+  if (m === 0) return '';
+  const hh = Math.floor(m / 60);
+  const mm = m % 60;
+  return `${hh}:${String(mm).padStart(2, '0')}`;
+}
+
+/**
+ * Normaliza una hora 24h ("9:00" -> "09:00", "16.30" -> "16:30") o devuelve error claro.
+ */
+export function normalizarHora24Input(
+  raw: string
+): { ok: true; hora: string } | { ok: false; error: string } {
+  const s = raw.trim().replace('.', ':');
+  const m = /^(\d{1,2}):(\d{2})$/.exec(s);
+  if (!m) {
+    return { ok: false, error: 'Usá formato 24h HH:mm (por ejemplo 16:30 o 09:00).' };
+  }
+  const hh = Number(m[1]);
+  const mm = Number(m[2]);
+  if (hh > 23 || mm > 59) {
+    return { ok: false, error: 'Hora fuera de rango: las horas van de 00 a 23 y los minutos de 00 a 59.' };
+  }
+  return { ok: true, hora: `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}` };
+}

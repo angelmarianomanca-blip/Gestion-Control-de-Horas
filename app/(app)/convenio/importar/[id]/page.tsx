@@ -15,7 +15,6 @@ export default async function PaginaRevisionImportacionConvenio({
 }) {
   const usuario = await obtenerUsuarioSesion();
   if (!usuario) redirect('/login');
-  if (usuario.rol !== 'admin') redirect('/convenio');
 
   const { id } = await params;
   const numId = Number(id);

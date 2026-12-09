@@ -14,6 +14,7 @@ import { PaginaAnimada } from '@/components/ui/motion';
 import { EncabezadoPagina } from '@/components/compartidos/EncabezadoPagina';
 import { CampoFormulario } from '@/components/compartidos/Estados';
 import { ModalInstalarApp } from '@/components/compartidos/ModalInstalarApp';
+import { usePwaInstall } from '@/components/compartidos/usePwaInstall';
 import {
   formatearFecha,
   formatearPesos,
@@ -38,6 +39,7 @@ export function PerfilCliente({
   puestosDisponibles: PuestoOpcion[];
 }) {
   const router = useRouter();
+  const { esAppInstalada } = usePwaInstall();
   const [nombrePlanilla, setNombrePlanilla] = useState(perfil?.nombrePlanilla ?? '');
   const [alias, setAlias] = useState<string[]>(perfil?.aliasPlanilla ?? []);
   const [nuevoAlias, setNuevoAlias] = useState('');
@@ -127,11 +129,13 @@ export function PerfilCliente({
       <EncabezadoPagina
         kicker={`Mi cuenta · ${emailUsuario}`}
         titulo="Perfil Laboral"
-        descripcion="Configurá tu nombre exacto de planilla PDF, categoría McDonald's, fecha de ingreso y seguridad de tu cuenta."
+        descripcion="Elegí tu categoría, tu nombre exacto de planilla y tu fecha de ingreso."
         acciones={
-          <Button variant="default" onClick={() => setModalAppOpen(true)}>
-            <Smartphone className="h-3.5 w-3.5" /> Instalar App / Descargar Ícono
-          </Button>
+          !esAppInstalada ? (
+            <Button variant="banner" onClick={() => setModalAppOpen(true)}>
+              <Smartphone className="h-3.5 w-3.5" /> Instalar App
+            </Button>
+          ) : undefined
         }
       />
 
@@ -152,7 +156,7 @@ export function PerfilCliente({
                 />
               </CampoFormulario>
 
-              <CampoFormulario label="Categoría McDonald's (CCT 329/2000) *">
+              <CampoFormulario label="Categoría McDonald's *">
                 <SelectNative
                   value={codigoPuesto}
                   onChange={(e) => setCodigoPuesto(e.target.value)}
@@ -276,10 +280,10 @@ export function PerfilCliente({
         {/* Columna derecha: Antigüedad viva + Cambio de contraseña */}
         <div className="space-y-5">
           {perfil && (
-            <Card className="border-l-2 border-l-[var(--amber-glow)] p-5">
+            <Card className="p-5">
               <span className="micro-label flex items-center gap-1.5 text-[var(--amber-glow)]">
                 <Award className="h-3.5 w-3.5" />
-                Antigüedad Art. 51 CCT 329/2000
+                Antigüedad
               </span>
               <p className="font-mono-num mt-2 text-3xl font-medium">
                 {perfil.antiguedad.aniosCumplidos} años

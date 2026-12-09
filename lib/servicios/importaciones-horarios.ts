@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { and, eq } from 'drizzle-orm';
+import { and, desc, eq } from 'drizzle-orm';
 import { obtenerDb } from '@/lib/db';
 import { importaciones, jornadas } from '@/lib/db/schema';
 import { ApiError } from '@/lib/errores';
@@ -24,24 +24,65 @@ import { obtenerTodosFeriadosDominio } from './feriados';
 import { esFechaEnPeriodoCerrado } from './jornadas';
 import { exigirPerfilCompleto } from './perfiles';
 
-const MAX_BYTES_PDF = 4 * 1024 * 1024;
+const MAX_BYTES_DOC = 6 * 1024 * 1024;
 
-export function validarArchivoPdf(buffer: Buffer, mimeType?: string) {
-  if (buffer.byteLength > MAX_BYTES_PDF) {
+/**
+ * Valida PDF o imagen (JPG, PNG, WebP) por bytes mágicos y devuelve el MIME real.
+ */
+export function validarArchivoDocumento(buffer: Buffer, mimeType?: string): string {
+  if (buffer.byteLength > MAX_BYTES_DOC) {
     throw new ApiError(
       413,
       'ARCHIVO_DEMASIADO_GRANDE',
-      'El archivo PDF supera el límite máximo permitido de 4 MB.'
+      'El archivo supera el límite máximo permitido de 6 MB.'
     );
   }
-  const firma = buffer.subarray(0, 5).toString('ascii');
-  if (firma !== '%PDF-' || (mimeType && mimeType !== 'application/pdf' && mimeType !== '')) {
-    throw new ApiError(
-      422,
-      'ARCHIVO_INVALIDO',
-      'El archivo subido no es un documento PDF válido (%PDF-).'
-    );
+  const firmaAscii = buffer.subarray(0, 5).toString('ascii');
+  if (firmaAscii === '%PDF-') {
+    return 'application/pdf';
   }
+  // PNG: 89 50 4E 47
+  if (
+    buffer.byteLength >= 4 &&
+    buffer[0] === 0x89 &&
+    buffer[1] === 0x50 &&
+    buffer[2] === 0x4e &&
+    buffer[3] === 0x47
+  ) {
+    return 'image/png';
+  }
+  // JPEG: FF D8 FF
+  if (
+    buffer.byteLength >= 3 &&
+    buffer[0] === 0xff &&
+    buffer[1] === 0xd8 &&
+    buffer[2] === 0xff
+  ) {
+    return 'image/jpeg';
+  }
+  // WebP: RIFF....WEBP
+  if (
+    buffer.byteLength >= 12 &&
+    buffer.subarray(0, 4).toString('ascii') === 'RIFF' &&
+    buffer.subarray(8, 12).toString('ascii') === 'WEBP'
+  ) {
+    return 'image/webp';
+  }
+
+  // Fallback seguro si el navegador envió mimeType de imagen válida
+  if (mimeType && /^image\/(jpeg|jpg|png|webp)$/i.test(mimeType)) {
+    return mimeType.toLowerCase() === 'image/jpg' ? 'image/jpeg' : mimeType.toLowerCase();
+  }
+
+  throw new ApiError(
+    422,
+    'ARCHIVO_INVALIDO',
+    'Subí un archivo PDF o una imagen válida (JPG, PNG o WebP).'
+  );
+}
+
+export function validarArchivoPdf(buffer: Buffer, mimeType?: string): string {
+  return validarArchivoDocumento(buffer, mimeType);
 }
 
 export interface TurnoPropuestaEnriquecido extends TurnoIa {
@@ -65,6 +106,56 @@ export interface PropuestaHorarios {
   turnos: TurnoIa[];
   empleadosDetectados: string[];
   advertencias: string[];
+  archivosAgregados?: string[];
+}
+
+export interface ResumenBorradorHorarios {
+  id: number;
+  archivoNombre: string;
+  nombreDetectado: string;
+  cantidadTurnos: number;
+  desde: string | null;
+  hasta: string | null;
+  archivosAgregados: string[];
+  createdAt: string;
+}
+
+/**
+ * Lista los borradores de quincena/horarios abiertos del usuario para seguir sumando semanas.
+ */
+export async function listarBorradoresHorarios(
+  usuario: UsuarioSesion
+): Promise<ResumenBorradorHorarios[]> {
+  const db = obtenerDb();
+  const rows = await db
+    .select()
+    .from(importaciones)
+    .where(
+      and(
+        eq(importaciones.usuarioId, usuario.id),
+        eq(importaciones.tipo, 'horarios'),
+        eq(importaciones.estado, 'borrador')
+      )
+    )
+    .orderBy(desc(importaciones.id));
+
+  return rows.map((r) => {
+    const prop = JSON.parse(r.propuesta) as PropuestaHorarios;
+    const fechas = prop.turnos
+      .map((t) => t.fecha)
+      .filter(Boolean)
+      .sort();
+    return {
+      id: r.id,
+      archivoNombre: r.archivoNombre,
+      nombreDetectado: prop.nombreDetectado || 'Sin nombre',
+      cantidadTurnos: prop.turnos.length,
+      desde: fechas[0] ?? null,
+      hasta: fechas[fechas.length - 1] ?? null,
+      archivosAgregados: prop.archivosAgregados?.length ? prop.archivosAgregados : [r.archivoNombre],
+      createdAt: r.createdAt
+    };
+  });
 }
 
 async function enriquecerPropuestaHorarios(
@@ -156,10 +247,11 @@ export async function importarPdfHorarios(
     mimeType?: string;
     mesSugerido?: string;
     nombreObjetivo?: string;
+    importacionId?: number;
   }
 ) {
   const perfil = await exigirPerfilCompleto(usuario.id);
-  validarArchivoPdf(args.archivoBuffer, args.mimeType);
+  const mimeReal = validarArchivoDocumento(args.archivoBuffer, args.mimeType);
 
   const db = obtenerDb();
   const nombreBuscado = (args.nombreObjetivo || perfil.nombrePlanilla).trim();
@@ -169,23 +261,25 @@ export async function importarPdfHorarios(
     .update(`|${nombreBuscado.toLowerCase()}`)
     .digest('hex');
 
-  // Reutilizar borrador idéntico del usuario si existe (Sección 9.3 / 11.6)
-  const [existenteBorrador] = await db
-    .select()
-    .from(importaciones)
-    .where(
-      and(
-        eq(importaciones.usuarioId, usuario.id),
-        eq(importaciones.tipo, 'horarios'),
-        eq(importaciones.estado, 'borrador'),
-        eq(importaciones.archivoHash, hashBase)
+  // Si NO se está sumando a un borrador existente, reutilizar borrador idéntico si ya existe
+  if (!args.importacionId) {
+    const [existenteBorrador] = await db
+      .select()
+      .from(importaciones)
+      .where(
+        and(
+          eq(importaciones.usuarioId, usuario.id),
+          eq(importaciones.tipo, 'horarios'),
+          eq(importaciones.estado, 'borrador'),
+          eq(importaciones.archivoHash, hashBase)
+        )
       )
-    )
-    .limit(1);
+      .limit(1);
 
-  if (existenteBorrador) {
-    const detalle = await obtenerImportacionPorId(usuario, existenteBorrador.id);
-    return { reutilizada: true, importacion: detalle };
+    if (existenteBorrador) {
+      const detalle = await obtenerImportacionPorId(usuario, existenteBorrador.id);
+      return { reutilizada: true, importacion: detalle };
+    }
   }
 
   const mesSugerido = args.mesSugerido || obtenerMesActualArgentina();
@@ -197,18 +291,131 @@ export async function importarPdfHorarios(
 
   const { data: resultadoIa, modelo } = await extraerJsonDePdf<RespuestaIaHorarios>({
     pdf: args.archivoBuffer,
+    mimeType: mimeReal,
     prompt,
     schema: RESPONSE_SCHEMA_HORARIOS,
     zod: esquemaRespuestaIaHorarios
   });
 
+  if (!resultadoIa.empleadoEncontrado) {
+    // Si es un borrador nuevo, guardamos registro de intento; si es anexo, no ensuciamos el borrador activo
+    let impIdErr: number | null = args.importacionId ?? null;
+    if (!args.importacionId) {
+      const nowErr = new Date().toISOString();
+      const [creadaErr] = await db
+        .insert(importaciones)
+        .values({
+          usuarioId: usuario.id,
+          tipo: 'horarios',
+          archivoNombre: args.archivoNombre,
+          archivoHash: hashBase,
+          tamanio: args.archivoBuffer.byteLength,
+          modelo,
+          estado: 'descartada',
+          resultadoIa: JSON.stringify(resultadoIa),
+          propuesta: JSON.stringify({
+            nombreDetectado: nombreBuscado,
+            coincidencia: 0,
+            politicaConflicto: 'omitir',
+            turnos: [],
+            empleadosDetectados: resultadoIa.empleadosDetectados,
+            advertencias: resultadoIa.advertencias
+          }),
+          createdAt: nowErr
+        })
+        .returning();
+      impIdErr = creadaErr.id;
+    }
+
+    throw new ApiError(
+      422,
+      'EMPLEADO_NO_ENCONTRADO_EN_PDF',
+      `No encontramos a «${nombreBuscado}» en el archivo. Elegí uno de los nombres detectados y volvé a intentar.`,
+      {
+        importacionId: impIdErr,
+        empleadosDetectados: resultadoIa.empleadosDetectados
+      }
+    );
+  }
+
+  // MODO ACUMULATIVO: sumar esta nueva semana al borrador abierto de la quincena
+  if (args.importacionId) {
+    const [borradorExistente] = await db
+      .select()
+      .from(importaciones)
+      .where(
+        and(
+          eq(importaciones.id, args.importacionId),
+          eq(importaciones.usuarioId, usuario.id),
+          eq(importaciones.tipo, 'horarios'),
+          eq(importaciones.estado, 'borrador')
+        )
+      )
+      .limit(1);
+
+    if (!borradorExistente) {
+      throw new ApiError(404, 'NO_ENCONTRADO', 'El borrador seleccionado ya no está abierto.');
+    }
+
+    const actual = JSON.parse(borradorExistente.propuesta) as PropuestaHorarios;
+    const porFecha = new Map<string, TurnoIa>();
+    for (const t of actual.turnos) {
+      porFecha.set(t.fecha, t);
+    }
+    for (const nuevo of resultadoIa.turnos) {
+      const previo = porFecha.get(nuevo.fecha);
+      // Si la fecha ya existía, conservamos las extras y el gerente que el usuario haya anotado
+      porFecha.set(nuevo.fecha, {
+        ...nuevo,
+        extrasAntesMin: previo?.extrasAntesMin ?? nuevo.extrasAntesMin ?? 0,
+        extrasDespuesMin: previo?.extrasDespuesMin ?? nuevo.extrasDespuesMin ?? 0,
+        gerenteAutoriza: previo?.gerenteAutoriza || nuevo.gerenteAutoriza || ''
+      });
+    }
+
+    const turnosCombinados = Array.from(porFecha.values()).sort((a, b) =>
+      a.fecha.localeCompare(b.fecha)
+    );
+    const archivos = Array.from(
+      new Set([
+        ...(actual.archivosAgregados?.length ? actual.archivosAgregados : [borradorExistente.archivoNombre]),
+        args.archivoNombre
+      ])
+    );
+
+    const propuestaCombinada: PropuestaHorarios = {
+      ...actual,
+      nombreDetectado: actual.nombreDetectado || resultadoIa.nombreDetectado || nombreBuscado,
+      turnos: turnosCombinados,
+      empleadosDetectados: Array.from(
+        new Set([...(actual.empleadosDetectados ?? []), ...resultadoIa.empleadosDetectados])
+      ),
+      advertencias: Array.from(
+        new Set([...(actual.advertencias ?? []), ...resultadoIa.advertencias])
+      ),
+      archivosAgregados: archivos
+    };
+
+    await db
+      .update(importaciones)
+      .set({
+        archivoNombre: `${archivos.length} archivos (${archivos[archivos.length - 1]})`,
+        propuesta: JSON.stringify(propuestaCombinada)
+      })
+      .where(eq(importaciones.id, borradorExistente.id));
+
+    const detalle = await obtenerImportacionPorId(usuario, borradorExistente.id);
+    return { reutilizada: false, acumulada: true, importacion: detalle };
+  }
+
   const propuesta: PropuestaHorarios = {
     nombreDetectado: resultadoIa.nombreDetectado || nombreBuscado,
     coincidencia: resultadoIa.coincidencia ?? 0.95,
     politicaConflicto: 'omitir',
-    turnos: resultadoIa.turnos,
+    turnos: resultadoIa.turnos.sort((a, b) => a.fecha.localeCompare(b.fecha)),
     empleadosDetectados: resultadoIa.empleadosDetectados,
-    advertencias: resultadoIa.advertencias
+    advertencias: resultadoIa.advertencias,
+    archivosAgregados: [args.archivoNombre]
   };
 
   const now = new Date().toISOString();
@@ -227,18 +434,6 @@ export async function importarPdfHorarios(
       createdAt: now
     })
     .returning();
-
-  if (!resultadoIa.empleadoEncontrado) {
-    throw new ApiError(
-      422,
-      'EMPLEADO_NO_ENCONTRADO_EN_PDF',
-      `No encontramos a «${nombreBuscado}» en el PDF de horarios. Elegí un nombre detectado y reprocesá.`,
-      {
-        importacionId: creada.id,
-        empleadosDetectados: resultadoIa.empleadosDetectados
-      }
-    );
-  }
 
   const detalle = await obtenerImportacionPorId(usuario, creada.id);
   return { reutilizada: false, importacion: detalle };
@@ -466,9 +661,6 @@ export async function descartarImportacion(usuario: UsuarioSesion, id: number) {
       .limit(1);
 
     if (!imp) throw new ApiError(404, 'NO_ENCONTRADO', 'Importación no encontrada.');
-    if (imp.tipo === 'convenio' && usuario.rol !== 'admin') {
-      throw new ApiError(403, 'SIN_PERMISO', 'Solo administradores pueden descartar importaciones de convenio.');
-    }
     if (imp.estado !== 'borrador') {
       throw new ApiError(409, 'IMPORTACION_PROCESADA', 'Esta importación ya fue confirmada o descartada.');
     }

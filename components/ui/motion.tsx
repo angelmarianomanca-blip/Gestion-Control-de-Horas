@@ -6,10 +6,6 @@ import { cn } from '@/lib/utils';
 
 const EASE_EDITORIAL: [number, number, number, number] = [0.22, 1, 0.36, 1];
 
-/**
- * Animaciones editoriales GPU suaves con Framer Motion para transiciones de página,
- * entrada escalonada de KPIs y tarjetas, y micro-interacciones táctiles.
- */
 export function PaginaAnimada({
   children,
   className
@@ -19,9 +15,9 @@ export function PaginaAnimada({
 }) {
   return (
     <motion.div
-      initial={{ opacity: 0, y: 14 }}
+      initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.42, ease: EASE_EDITORIAL }}
+      transition={{ duration: 0.38, ease: EASE_EDITORIAL }}
       className={className}
     >
       {children}
@@ -43,7 +39,7 @@ export function ListaEscalonada({
       variants={{
         hidden: {},
         visible: {
-          transition: { staggerChildren: 0.055 }
+          transition: { staggerChildren: 0.05 }
         }
       }}
       className={className}
@@ -63,11 +59,11 @@ export function ItemAnimado({
   return (
     <motion.div
       variants={{
-        hidden: { opacity: 0, y: 14 },
+        hidden: { opacity: 0, y: 12 },
         visible: {
           opacity: 1,
           y: 0,
-          transition: { duration: 0.36, ease: EASE_EDITORIAL }
+          transition: { duration: 0.34, ease: EASE_EDITORIAL }
         }
       }}
       className={className}
@@ -92,7 +88,7 @@ export function TarjetaInteractiva({
       whileTap={onClick ? { scale: 0.99 } : undefined}
       onClick={onClick}
       className={cn(
-        'border border-[var(--border-hairline)] bg-[var(--bg-surface)] transition-colors hover:border-[var(--border-strong)]',
+        'rounded-2xl bg-[var(--bg-surface)] shadow-[var(--shadow-card)] ring-1 ring-[var(--border-hairline)] transition-all duration-200 hover:ring-[var(--border-strong)]',
         className
       )}
     >

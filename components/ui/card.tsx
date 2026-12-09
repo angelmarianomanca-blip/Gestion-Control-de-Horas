@@ -11,7 +11,7 @@ export function Card({
   return (
     <div
       className={cn(
-        'border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4 sm:p-6 transition-colors duration-200',
+        'rounded-2xl bg-[var(--bg-surface)] p-4 sm:p-6 shadow-[var(--shadow-card)] ring-1 ring-[var(--border-hairline)] transition-all duration-200',
         className
       )}
     >
@@ -49,7 +49,7 @@ export function CardTitle({
   return (
     <h2
       className={cn(
-        'font-editorial text-lg sm:text-[21px] font-normal uppercase tracking-[0.06em] text-[var(--ink-primary)]',
+        'font-editorial text-lg sm:text-[22px] font-normal uppercase tracking-[0.05em] text-[var(--ink-primary)]',
         className
       )}
     >

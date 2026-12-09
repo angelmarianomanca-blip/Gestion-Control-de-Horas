@@ -91,17 +91,17 @@ export function FeriadosCliente({
   return (
     <PaginaAnimada className="space-y-5">
       <EncabezadoPagina
-        kicker="Calendario CCT 329/2000 · Recargo +150 % y Día del Gremio"
+        kicker="Calendario de Feriados · Recargo +150 % y Día del Gremio"
         titulo={`Feriados ${anio}`}
         descripcion="Los feriados nacionales con recargo y el Día del Gremio (4.º domingo de agosto) se aplican automáticamente a tus jornadas."
         acciones={
           <>
-            <div className="flex items-center border border-[var(--stark-white)] bg-[var(--stark-white)] text-[var(--ink-dark)]">
+            <div className="flex items-center overflow-hidden rounded-xl bg-[#f7f7f4] text-[#10181a] shadow-sm">
               <button
                 type="button"
                 aria-label="Año anterior"
                 onClick={() => router.push(`/feriados?anio=${anio - 1}`)}
-                className="grid h-10 w-10 cursor-pointer place-items-center hover:bg-[var(--amber-glow)]"
+                className="grid h-10 w-10 cursor-pointer place-items-center hover:bg-[#e0b063]"
               >
                 <ArrowLeft className="h-4 w-4" />
               </button>
@@ -112,7 +112,7 @@ export function FeriadosCliente({
                 type="button"
                 aria-label="Año siguiente"
                 onClick={() => router.push(`/feriados?anio=${anio + 1}`)}
-                className="grid h-10 w-10 cursor-pointer place-items-center hover:bg-[var(--amber-glow)]"
+                className="grid h-10 w-10 cursor-pointer place-items-center hover:bg-[#e0b063]"
               >
                 <ArrowRight className="h-4 w-4" />
               </button>

@@ -2,7 +2,7 @@ import React from 'react';
 import { cn } from '@/lib/utils';
 
 const baseField =
-  'w-full min-h-[42px] border border-[var(--border-hairline)] bg-[var(--bg-deep)] px-3 py-2 text-[13.5px] text-[var(--ink-primary)] outline-none transition-colors duration-200 focus:border-[var(--amber-glow)] disabled:cursor-not-allowed disabled:opacity-50';
+  'w-full min-h-[44px] rounded-xl bg-[var(--bg-deep)] px-3.5 py-2 text-[13.5px] text-[var(--ink-primary)] ring-1 ring-[var(--border-hairline)] outline-none transition-all duration-200 focus:ring-2 focus:ring-[var(--amber-glow)]/60 disabled:cursor-not-allowed disabled:opacity-50';
 
 export const Input = React.forwardRef<
   HTMLInputElement,

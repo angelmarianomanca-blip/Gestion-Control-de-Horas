@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
-import { Clock, ShieldAlert, Sparkles, UserCheck } from 'lucide-react';
+import { Clock, ShieldAlert, UserCheck } from 'lucide-react';
 import { toast } from 'sonner';
 import { accionCrearJornada, accionEditarJornada } from '@/lib/acciones';
 import { Badge } from '@/components/ui/badge';
@@ -11,12 +11,17 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Input, SelectNative, Textarea } from '@/components/ui/input';
 import { CampoFormulario } from '@/components/compartidos/Estados';
-import { formatearHoras, formatearMinutos, formatearPesos } from '@/lib/formato';
+import {
+  formatearExtraParaInput,
+  formatearHoras,
+  formatearMinutos,
+  formatearPesos,
+  normalizarHora24Input,
+  parsearDuracionExtra
+} from '@/lib/formato';
 import type { JornadaPublica } from '@/lib/servicios/jornadas';
 
-const HORA_24_REGEX = /^([01]\d|2[0-3]):[0-5]\d$/;
-
-interface PreviewClasif {
+interface PreviewTurno {
   inicio: string | null;
   fin: string | null;
   minutosTotales: number;
@@ -60,12 +65,12 @@ export function ModalJornada({
   const [tipo, setTipo] = useState<JornadaPublica['tipo']>('trabajada');
   const [programadoInicio, setProgramadoInicio] = useState('16:30');
   const [programadoFin, setProgramadoFin] = useState('21:00');
-  const [extrasAntesMin, setExtrasAntesMin] = useState('0');
-  const [extrasDespuesMin, setExtrasDespuesMin] = useState('0');
+  const [extrasAntesTexto, setExtrasAntesTexto] = useState('');
+  const [extrasDespuesTexto, setExtrasDespuesTexto] = useState('');
   const [gerenteAutoriza, setGerenteAutoriza] = useState('');
   const [observacion, setObservacion] = useState('');
 
-  const [preview, setPreview] = useState<PreviewClasif | null>(null);
+  const [preview, setPreview] = useState<PreviewTurno | null>(null);
   const [cargandoPreview, setCargandoPreview] = useState(false);
   const [guardando, setGuardando] = useState(false);
   const [errores, setErrores] = useState<Record<string, string>>({});
@@ -78,8 +83,8 @@ export function ModalJornada({
       setTipo(jornadaEditar.tipo);
       setProgramadoInicio(jornadaEditar.programadoInicio || jornadaEditar.inicio || '16:30');
       setProgramadoFin(jornadaEditar.programadoFin || jornadaEditar.fin || '21:00');
-      setExtrasAntesMin(String(jornadaEditar.extrasAntesMin ?? 0));
-      setExtrasDespuesMin(String(jornadaEditar.extrasDespuesMin ?? 0));
+      setExtrasAntesTexto(formatearExtraParaInput(jornadaEditar.extrasAntesMin ?? 0));
+      setExtrasDespuesTexto(formatearExtraParaInput(jornadaEditar.extrasDespuesMin ?? 0));
       setGerenteAutoriza(jornadaEditar.gerenteAutoriza ?? '');
       setObservacion(jornadaEditar.observacion ?? '');
     } else {
@@ -87,12 +92,17 @@ export function ModalJornada({
       setTipo('trabajada');
       setProgramadoInicio('16:30');
       setProgramadoFin('21:00');
-      setExtrasAntesMin('0');
-      setExtrasDespuesMin('0');
+      setExtrasAntesTexto('');
+      setExtrasDespuesTexto('');
       setGerenteAutoriza('');
       setObservacion('');
     }
   }, [open, jornadaEditar, fechaInicial]);
+
+  const parsedAntes = parsearDuracionExtra(extrasAntesTexto);
+  const parsedDespues = parsearDuracionExtra(extrasDespuesTexto);
+  const extAntesMin = parsedAntes.ok ? parsedAntes.minutos : 0;
+  const extDespuesMin = parsedDespues.ok ? parsedDespues.minutos : 0;
 
   useEffect(() => {
     if (!open) return;
@@ -100,7 +110,10 @@ export function ModalJornada({
       setPreview(null);
       return;
     }
-    if (tipo === 'trabajada' && (!HORA_24_REGEX.test(programadoInicio) || !HORA_24_REGEX.test(programadoFin))) {
+
+    const iniNorm = normalizarHora24Input(programadoInicio);
+    const finNorm = normalizarHora24Input(programadoFin);
+    if (tipo === 'trabajada' && (!iniNorm.ok || !finNorm.ok || !parsedAntes.ok || !parsedDespues.ok)) {
       setPreview(null);
       return;
     }
@@ -109,8 +122,6 @@ export function ModalJornada({
     const timer = setTimeout(async () => {
       setCargandoPreview(true);
       try {
-        const extA = Math.max(0, Math.min(480, Number.parseInt(extrasAntesMin || '0', 10) || 0));
-        const extD = Math.max(0, Math.min(480, Number.parseInt(extrasDespuesMin || '0', 10) || 0));
         const res = await fetch('/api/jornadas/clasificacion', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -118,10 +129,10 @@ export function ModalJornada({
           body: JSON.stringify({
             fecha,
             tipo,
-            programadoInicio: tipo === 'trabajada' ? programadoInicio : null,
-            programadoFin: tipo === 'trabajada' ? programadoFin : null,
-            extrasAntesMin: tipo === 'trabajada' ? extA : 0,
-            extrasDespuesMin: tipo === 'trabajada' ? extD : 0,
+            programadoInicio: tipo === 'trabajada' && iniNorm.ok ? iniNorm.hora : null,
+            programadoFin: tipo === 'trabajada' && finNorm.ok ? finNorm.hora : null,
+            extrasAntesMin: tipo === 'trabajada' ? extAntesMin : 0,
+            extrasDespuesMin: tipo === 'trabajada' ? extDespuesMin : 0,
             gerenteAutoriza: gerenteAutoriza.trim() || null
           })
         });
@@ -140,44 +151,66 @@ export function ModalJornada({
       clearTimeout(timer);
       ctrl.abort();
     };
-  }, [open, fecha, tipo, programadoInicio, programadoFin, extrasAntesMin, extrasDespuesMin, gerenteAutoriza]);
+  }, [
+    open,
+    fecha,
+    tipo,
+    programadoInicio,
+    programadoFin,
+    extAntesMin,
+    extDespuesMin,
+    parsedAntes.ok,
+    parsedDespues.ok,
+    gerenteAutoriza
+  ]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const nextErrs: Record<string, string> = {};
 
     if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) {
-      nextErrs.fecha = 'Fecha inválida (AAAA-MM-DD).';
+      nextErrs.fecha = 'Elegí una fecha válida.';
     }
+
+    let iniFinal: string | null = null;
+    let finFinal: string | null = null;
+
     if (tipo === 'trabajada') {
-      if (!HORA_24_REGEX.test(programadoInicio)) {
-        nextErrs.programadoInicio = 'Usá formato 24h HH:mm (ej. 16:30).';
+      const iniNorm = normalizarHora24Input(programadoInicio);
+      const finNorm = normalizarHora24Input(programadoFin);
+      if (!iniNorm.ok) nextErrs.programadoInicio = iniNorm.error;
+      else iniFinal = iniNorm.hora;
+
+      if (!finNorm.ok) nextErrs.programadoFin = finNorm.error;
+      else finFinal = finNorm.hora;
+
+      if (!parsedAntes.ok) {
+        nextErrs.extrasAntesMin = parsedAntes.error;
       }
-      if (!HORA_24_REGEX.test(programadoFin)) {
-        nextErrs.programadoFin = 'Usá formato 24h HH:mm (ej. 21:00).';
+      if (!parsedDespues.ok) {
+        nextErrs.extrasDespuesMin = parsedDespues.error;
       }
     }
 
     if (Object.keys(nextErrs).length > 0) {
       setErrores(nextErrs);
+      const primerError = Object.values(nextErrs)[0];
+      toast.error(primerError);
       return;
     }
 
     setGuardando(true);
     setErrores({});
 
-    const extA = Math.max(0, Math.min(480, Number.parseInt(extrasAntesMin || '0', 10) || 0));
-    const extD = Math.max(0, Math.min(480, Number.parseInt(extrasDespuesMin || '0', 10) || 0));
-
     const payload = {
       fecha,
       tipo,
-      programadoInicio: tipo === 'trabajada' ? programadoInicio : null,
-      programadoFin: tipo === 'trabajada' ? programadoFin : null,
-      inicio: tipo === 'trabajada' ? (preview?.inicio ?? programadoInicio) : null,
-      fin: tipo === 'trabajada' ? (preview?.fin ?? programadoFin) : null,
-      extrasAntesMin: tipo === 'trabajada' ? extA : 0,
-      extrasDespuesMin: tipo === 'trabajada' ? extD : 0,
+      programadoInicio: tipo === 'trabajada' ? iniFinal : null,
+      programadoFin: tipo === 'trabajada' ? finFinal : null,
+      inicio: tipo === 'trabajada' ? (preview?.inicio ?? iniFinal) : null,
+      fin: tipo === 'trabajada' ? (preview?.fin ?? finFinal) : null,
+      extrasAntesMin: tipo === 'trabajada' ? extAntesMin : 0,
+      extrasDespuesMin: tipo === 'trabajada' ? extDespuesMin : 0,
       gerenteAutoriza: tipo === 'trabajada' ? gerenteAutoriza.trim() || null : null,
       observacion: observacion.trim() || null
     };
@@ -199,7 +232,9 @@ export function ModalJornada({
         return;
       }
 
-      toast.success(jornadaEditar ? 'Jornada actualizada correctamente.' : 'Jornada registrada correctamente.');
+      toast.success(
+        jornadaEditar ? 'Jornada actualizada correctamente.' : 'Jornada registrada correctamente.'
+      );
       onOpenChange(false);
       onGuardado?.();
       router.refresh();
@@ -208,15 +243,13 @@ export function ModalJornada({
     }
   };
 
-  const extTotal =
-    (Number.parseInt(extrasAntesMin || '0', 10) || 0) +
-    (Number.parseInt(extrasDespuesMin || '0', 10) || 0);
+  const extTotal = extAntesMin + extDespuesMin;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         titulo={jornadaEditar ? 'Editar Jornada' : 'Registrar Jornada'}
-        subtitulo="Clasificación automática CCT 329/2000 · Formato 24h"
+        subtitulo="Cargá tu turno y horas extras en formato 24h"
       >
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -246,13 +279,12 @@ export function ModalJornada({
             <>
               <div className="grid grid-cols-2 gap-4">
                 <CampoFormulario
-                  label="Planilla Entrada (24h) *"
-                  hint="Ej: 16:30 o 21:00"
+                  label="Entrada planilla (24h) *"
+                  hint="Ej: 16:30 o 09:00"
                   error={errores.programadoInicio || errores.inicio}
                 >
                   <Input
                     type="text"
-                    inputMode="numeric"
                     maxLength={5}
                     placeholder="16:30"
                     className="font-mono-num"
@@ -261,13 +293,12 @@ export function ModalJornada({
                   />
                 </CampoFormulario>
                 <CampoFormulario
-                  label="Planilla Salida (24h) *"
-                  hint="Ej: 21:00 o 02:00 (cruza medianoche)"
+                  label="Salida planilla (24h) *"
+                  hint="Ej: 21:00 o 02:00"
                   error={errores.programadoFin || errores.fin}
                 >
                   <Input
                     type="text"
-                    inputMode="numeric"
                     maxLength={5}
                     placeholder="21:00"
                     className="font-mono-num"
@@ -277,8 +308,8 @@ export function ModalJornada({
                 </CampoFormulario>
               </div>
 
-              {/* Bloque destacado de horas extras + gerente autorizante */}
-              <div className="border border-[var(--border-amber)] bg-[var(--amber-soft)] p-4">
+              {/* Bloque de horas extras con soporte de HH:mm y minutos */}
+              <div className="rounded-2xl bg-[var(--amber-soft)] p-4 ring-1 ring-[var(--border-amber)]">
                 <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                   <span className="micro-label flex items-center gap-1.5 text-[var(--amber-glow)]">
                     <UserCheck className="h-3.5 w-3.5" />
@@ -289,26 +320,35 @@ export function ModalJornada({
                   )}
                 </div>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                  <CampoFormulario label="Entré antes (min)" error={errores.extrasAntesMin}>
+                  <CampoFormulario
+                    label="Entré antes"
+                    hint="Ej: 1:30, 0:45 o 30"
+                    error={
+                      errores.extrasAntesMin || (!parsedAntes.ok ? parsedAntes.error : undefined)
+                    }
+                  >
                     <Input
-                      type="number"
-                      min={0}
-                      max={480}
-                      step={5}
+                      type="text"
+                      placeholder="0:00"
                       className="font-mono-num"
-                      value={extrasAntesMin}
-                      onChange={(e) => setExtrasAntesMin(e.target.value)}
+                      value={extrasAntesTexto}
+                      onChange={(e) => setExtrasAntesTexto(e.target.value)}
                     />
                   </CampoFormulario>
-                  <CampoFormulario label="Me quedé después (min)" error={errores.extrasDespuesMin}>
+                  <CampoFormulario
+                    label="Me quedé después"
+                    hint="Ej: 1:15, 0:30 o 45"
+                    error={
+                      errores.extrasDespuesMin ||
+                      (!parsedDespues.ok ? parsedDespues.error : undefined)
+                    }
+                  >
                     <Input
-                      type="number"
-                      min={0}
-                      max={480}
-                      step={5}
+                      type="text"
+                      placeholder="0:00"
                       className="font-mono-num"
-                      value={extrasDespuesMin}
-                      onChange={(e) => setExtrasDespuesMin(e.target.value)}
+                      value={extrasDespuesTexto}
+                      onChange={(e) => setExtrasDespuesTexto(e.target.value)}
                     />
                   </CampoFormulario>
                   <CampoFormulario label="Gerente que lo pidió" error={errores.gerenteAutoriza}>
@@ -329,18 +369,15 @@ export function ModalJornada({
             </>
           )}
 
-          {/* Vista previa en vivo */}
+          {/* Resumen del turno */}
           <motion.div
             layout
-            className="border border-[var(--border-hairline)] bg-[var(--bg-deep)] p-4"
+            className="rounded-2xl bg-[var(--bg-deep)] p-4 ring-1 ring-[var(--border-hairline)]"
           >
             <div className="mb-2.5 flex items-center justify-between gap-2">
-              <span className="micro-label flex items-center gap-1.5 text-[var(--amber-glow)]">
-                <Sparkles className="h-3.5 w-3.5" />
-                Clasificación en vivo
-              </span>
+              <span className="micro-label text-[var(--amber-glow)]">Resumen del turno</span>
               {cargandoPreview && (
-                <span className="text-[11px] text-[var(--ink-muted)]">Recalculando...</span>
+                <span className="text-[11px] text-[var(--ink-muted)]">Calculando...</span>
               )}
             </div>
 
@@ -362,37 +399,37 @@ export function ModalJornada({
                   {preview.incumplida && (
                     <Badge variant="danger">
                       <ShieldAlert className="h-3 w-3" />
-                      Jornada incumplida (&lt; 4 h) · Afecta presentismo
+                      Turno menor a 4 h · Afecta presentismo
                     </Badge>
                   )}
                 </div>
 
                 <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-5">
-                  <div className="border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-2.5">
+                  <div className="rounded-xl bg-[var(--bg-surface)] p-2.5">
                     <span className="micro-label block">Totales</span>
                     <span className="font-mono-num mt-1 block text-sm font-medium text-[var(--ink-primary)]">
                       {formatearHoras(preview.centesimasTotales)}
                     </span>
                   </div>
-                  <div className="border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-2.5">
+                  <div className="rounded-xl bg-[var(--bg-surface)] p-2.5">
                     <span className="micro-label block">Nocturnas</span>
-                    <span className="font-mono-num mt-1 block text-sm text-[#beb2e3]">
+                    <span className="font-mono-num mt-1 block text-sm text-[var(--accent-indigo)]">
                       {formatearHoras(preview.centesimasNocturnas)}
                     </span>
                   </div>
-                  <div className="border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-2.5">
+                  <div className="rounded-xl bg-[var(--bg-surface)] p-2.5">
                     <span className="micro-label block">Feriado</span>
                     <span className="font-mono-num mt-1 block text-sm text-[var(--amber-glow)]">
                       {formatearHoras(preview.centesimasFeriado)}
                     </span>
                   </div>
-                  <div className="border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-2.5">
-                    <span className="micro-label block">Adicionales</span>
-                    <span className="font-mono-num mt-1 block text-sm text-[#8ad1af]">
+                  <div className="rounded-xl bg-[var(--bg-surface)] p-2.5">
+                    <span className="micro-label block">Extras</span>
+                    <span className="font-mono-num mt-1 block text-sm text-[var(--accent-emerald)]">
                       {formatearHoras(preview.centesimasAdicionales)}
                     </span>
                   </div>
-                  <div className="col-span-2 border border-[var(--border-amber)] bg-[var(--amber-soft)] p-2.5 sm:col-span-1">
+                  <div className="col-span-2 rounded-xl bg-[var(--amber-soft)] p-2.5 sm:col-span-1">
                     <span className="micro-label block text-[var(--amber-glow)]">Est. Día</span>
                     <span className="font-mono-num mt-1 block text-sm font-semibold text-[var(--amber-glow)]">
                       {formatearPesos(preview.importeEstimado)}
@@ -402,7 +439,7 @@ export function ModalJornada({
               </div>
             ) : (
               <p className="text-[12.5px] text-[var(--ink-muted)]">
-                Ingresá fecha y franja horaria en formato 24h (ej. 16:30 a 21:00) para previsualizar el recargo y el importe estimado del día.
+                Ingresá entrada y salida en formato 24h (ej. 16:30 a 21:00) para ver el estimado del día.
               </p>
             )}
           </motion.div>
@@ -425,7 +462,7 @@ export function ModalJornada({
             >
               Cancelar
             </Button>
-            <Button type="submit" variant="primary" disabled={guardando}>
+            <Button type="submit" variant="amber" disabled={guardando}>
               {guardando
                 ? 'Guardando...'
                 : jornadaEditar

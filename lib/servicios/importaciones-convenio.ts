@@ -20,7 +20,7 @@ import { obtenerMesActualArgentina } from '@/lib/formato';
 import type { UsuarioSesion } from '@/lib/http/sesion';
 import { registrarAuditoria } from './auditoria';
 import { obtenerEscalaPorId } from './escalas';
-import { validarArchivoPdf } from './importaciones-horarios';
+import { validarArchivoDocumento } from './importaciones-horarios';
 
 export interface ItemComparativaEscala {
   orden: number;
@@ -175,11 +175,7 @@ export async function importarPdfConvenio(
   usuario: UsuarioSesion,
   args: { archivoBuffer: Buffer; archivoNombre: string; mimeType?: string }
 ) {
-  if (usuario.rol !== 'admin') {
-    throw new ApiError(403, 'SIN_PERMISO', 'Solo administradores pueden importar escalas salariales.');
-  }
-
-  validarArchivoPdf(args.archivoBuffer, args.mimeType);
+  const mimeReal = validarArchivoDocumento(args.archivoBuffer, args.mimeType);
   const db = obtenerDb();
   const hash = crypto.createHash('sha256').update(args.archivoBuffer).digest('hex');
 
@@ -213,6 +209,7 @@ export async function importarPdfConvenio(
 
   const { data: resultadoIa, modelo } = await extraerJsonDePdf<RespuestaIaConvenio>({
     pdf: args.archivoBuffer,
+    mimeType: mimeReal,
     prompt: construirPromptConvenio(),
     schema: RESPONSE_SCHEMA_CONVENIO,
     zod: esquemaRespuestaIaConvenio
@@ -334,9 +331,6 @@ export async function editarImportacionConvenio(
   id: number,
   datosSinValidar: unknown
 ) {
-  if (usuario.rol !== 'admin') {
-    throw new ApiError(403, 'SIN_PERMISO', 'Solo administradores pueden editar importaciones de convenio.');
-  }
   const input = esquemaEditarImportacionConvenio.parse(datosSinValidar);
   const db = obtenerDb();
 
@@ -396,9 +390,6 @@ export async function confirmarImportacionConvenio(
   id: number,
   vigenciaOverride?: string
 ) {
-  if (usuario.rol !== 'admin') {
-    throw new ApiError(403, 'SIN_PERMISO', 'Solo administradores pueden confirmar escalas.');
-  }
   const db = obtenerDb();
   const now = new Date().toISOString();
 

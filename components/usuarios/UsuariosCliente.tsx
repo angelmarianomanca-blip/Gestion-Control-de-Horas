@@ -122,7 +122,7 @@ export function UsuariosCliente({
         descripcion="Administrá cuentas de trabajadores y administradores, restablecé contraseñas y consultá la auditoría inmutable."
         acciones={
           <>
-            <Button asChild variant="default">
+            <Button asChild variant="banner">
               <Link href="/usuarios/auditoria">
                 <ShieldCheck className="h-3.5 w-3.5" /> Registro de auditoría
               </Link>

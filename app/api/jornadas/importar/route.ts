@@ -14,6 +14,9 @@ export const POST = conRuta({}, async ({ req, usuario }) => {
   }
   const mesSugerido = formData.get('mesSugerido');
   const nombreObjetivo = formData.get('nombreObjetivo');
+  const impIdRaw = formData.get('importacionId');
+  const importacionId =
+    typeof impIdRaw === 'string' && /^\d+$/.test(impIdRaw) ? Number(impIdRaw) : undefined;
 
   const buffer = Buffer.from(await archivo.arrayBuffer());
   const res = await importarPdfHorarios(usuario!, {
@@ -21,7 +24,8 @@ export const POST = conRuta({}, async ({ req, usuario }) => {
     archivoNombre: archivo.name,
     mimeType: archivo.type,
     mesSugerido: typeof mesSugerido === 'string' && mesSugerido ? mesSugerido : undefined,
-    nombreObjetivo: typeof nombreObjetivo === 'string' && nombreObjetivo ? nombreObjetivo : undefined
+    nombreObjetivo: typeof nombreObjetivo === 'string' && nombreObjetivo ? nombreObjetivo : undefined,
+    importacionId
   });
 
   return NextResponse.json(res.importacion, { status: res.reutilizada ? 200 : 201 });

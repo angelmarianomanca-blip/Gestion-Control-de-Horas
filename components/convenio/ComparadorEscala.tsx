@@ -84,7 +84,7 @@ export function ComparadorEscala({
         acciones={
           <>
             <InsigniaEstado estado={importacion.estado} />
-            <Button asChild variant="ghost">
+            <Button asChild variant="banner">
               <Link href="/convenio">
                 <ArrowLeft className="h-3.5 w-3.5" /> Volver
               </Link>
@@ -117,7 +117,7 @@ export function ComparadorEscala({
         </CampoFormulario>
         <div>
           <span className="micro-label block">Adicional Nocturno / h</span>
-          <p className="font-mono-num mt-2 text-lg text-[#beb2e3]">
+          <p className="font-mono-num mt-2 text-lg font-medium text-[var(--accent-indigo)]">
             {formatearPesos(importacion.propuesta.parametros.adicNocturnoHora)}
           </p>
         </div>

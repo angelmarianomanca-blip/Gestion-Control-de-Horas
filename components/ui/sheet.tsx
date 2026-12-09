@@ -10,7 +10,7 @@ export const SheetTrigger = DialogPrimitive.Trigger;
 export const SheetClose = DialogPrimitive.Close;
 
 /**
- * Panel lateral derecho en PC y Bottom Sheet nativo en celular (≤ 768px, Sección 4 y 8).
+ * Panel lateral derecho en PC y Bottom Sheet nativo en celular.
  */
 export function SheetContent({
   className,
@@ -29,21 +29,21 @@ export function SheetContent({
       <DialogPrimitive.Content
         className={cn(
           'fixed z-50 flex flex-col overflow-hidden bg-[var(--bg-surface)] shadow-2xl',
-          'inset-x-0 bottom-0 max-h-[88vh] border-t-2 border-[var(--amber-glow)]',
-          'md:inset-y-0 md:left-auto md:right-0 md:max-h-screen md:w-full md:max-w-[480px] md:border-l md:border-t-0 md:border-[var(--border-strong)]',
+          'inset-x-0 bottom-0 max-h-[88vh] rounded-t-3xl ring-1 ring-[var(--border-hairline)]',
+          'md:inset-y-0 md:left-auto md:right-0 md:max-h-screen md:w-full md:max-w-[480px] md:rounded-t-none md:rounded-l-2xl',
           className
         )}
       >
         <div className="flex items-start justify-between gap-4 border-b border-[var(--border-hairline)] px-5 py-4">
           <div>
             {subtitulo && <p className="micro-label text-[var(--amber-glow)]">{subtitulo}</p>}
-            <DialogPrimitive.Title className="font-editorial mt-0.5 text-2xl font-normal uppercase tracking-[0.06em] text-[var(--ink-primary)]">
+            <DialogPrimitive.Title className="font-editorial mt-0.5 text-2xl font-normal uppercase tracking-[0.05em] text-[var(--ink-primary)]">
               {titulo}
             </DialogPrimitive.Title>
           </div>
           <DialogPrimitive.Close
             aria-label="Cerrar"
-            className="grid h-9 w-9 shrink-0 place-items-center border border-[var(--border-hairline)] text-[var(--ink-secondary)] transition-colors hover:border-[var(--amber-glow)] hover:text-[var(--amber-glow)]"
+            className="grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-full bg-[var(--bg-elevated)] text-[var(--ink-secondary)] transition-colors hover:text-[var(--ink-primary)]"
           >
             <X className="h-4 w-4" />
           </DialogPrimitive.Close>

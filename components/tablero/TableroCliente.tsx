@@ -9,9 +9,12 @@ import {
   ArrowRight,
   Award,
   CheckCircle2,
+  Download,
   FileText,
   FileUp,
+  FolderOpen,
   Plus,
+  Receipt,
   Sparkles,
   UserCircle2
 } from 'lucide-react';
@@ -25,7 +28,6 @@ import {
   TarjetaInteractiva
 } from '@/components/ui/motion';
 import { EncabezadoPagina } from '@/components/compartidos/EncabezadoPagina';
-import { SelectorCategoriaMc } from '@/components/compartidos/SelectorCategoriaMc';
 import { ModalJornada } from '@/components/jornadas/ModalJornada';
 import { BarraMensualChart } from './BarraMensualChart';
 import { BarraAnualChart } from './BarraAnualChart';
@@ -37,19 +39,9 @@ import {
   formatearPesos,
   formatearPorcentajeBp
 } from '@/lib/formato';
+import type { ResumenBorradorHorarios } from '@/lib/servicios/importaciones-horarios';
 import type { JornadaPublica } from '@/lib/servicios/jornadas';
 import type { DatosTablero, DiaTablero } from '@/lib/servicios/tablero';
-
-interface PerfilPlano {
-  nombrePlanilla: string;
-  aliasPlanilla: string[];
-  legajo: string | null;
-  cuil: string | null;
-  codigoPuesto: number;
-  fechaIngreso: string;
-  jornada: 'completa' | 'parcial';
-  obraSocial: string;
-}
 
 function cambiarMesISO(mes: string, delta: number): string {
   const [y, m] = mes.split('-').map(Number);
@@ -59,12 +51,10 @@ function cambiarMesISO(mes: string, delta: number): string {
 
 export function TableroCliente({
   datos,
-  perfilCompleto,
-  valoresHoraMc
+  borradorActivo = null
 }: {
   datos: DatosTablero;
-  perfilCompleto: PerfilPlano | null;
-  valoresHoraMc: Record<number, number>;
+  borradorActivo?: ResumenBorradorHorarios | null;
 }) {
   const router = useRouter();
   const [diaSeleccionado, setDiaSeleccionado] = useState<DiaTablero | null>(null);
@@ -77,40 +67,39 @@ export function TableroCliente({
   };
 
   const mesLabel = formatearPeriodo(datos.mes);
-  const { indicadores } = datos;
+  const { indicadores, ultimoRecibo } = datos;
 
   return (
     <PaginaAnimada className="space-y-5">
       <EncabezadoPagina
-        kicker="Tablero mensual · CCT 329/2000"
+        kicker="Tablero Mensual"
         titulo={mesLabel}
         descripcion={
           datos.escalaVigente
-            ? `Escala vigente: ${datos.escalaVigente.nombre} · Valor hora actual: ${
+            ? `${datos.escalaVigente.nombre} · Valor hora: ${
                 datos.perfil.valorHora ? formatearPesos(datos.perfil.valorHora) : 'Sin perfil'
               }`
             : 'Sin escala salarial vigente para este mes.'
         }
         acciones={
           <>
-            {/* Bloque arquitectónico blanco ← → inspirado en el diseño editorial */}
-            <div className="flex items-center border border-[var(--stark-white)] bg-[var(--stark-white)] text-[var(--ink-dark)]">
+            <div className="flex items-center overflow-hidden rounded-xl bg-[#f7f7f4] text-[#10181a] shadow-sm">
               <button
                 type="button"
                 aria-label="Mes anterior"
                 onClick={() => navegarMes(cambiarMesISO(datos.mes, -1))}
-                className="grid h-10 w-10 cursor-pointer place-items-center transition-colors hover:bg-[var(--amber-glow)]"
+                className="grid h-10 w-10 cursor-pointer place-items-center transition-colors hover:bg-[#e0b063]"
               >
                 <ArrowLeft className="h-4 w-4" />
               </button>
-              <span className="font-mono-num min-w-[92px] border-x border-[#10181a]/15 px-3 text-center text-xs font-semibold">
+              <span className="font-mono-num min-w-[88px] border-x border-[#10181a]/15 px-3 text-center text-xs font-semibold">
                 {datos.mes}
               </span>
               <button
                 type="button"
                 aria-label="Mes siguiente"
                 onClick={() => navegarMes(cambiarMesISO(datos.mes, 1))}
-                className="grid h-10 w-10 cursor-pointer place-items-center transition-colors hover:bg-[var(--amber-glow)]"
+                className="grid h-10 w-10 cursor-pointer place-items-center transition-colors hover:bg-[#e0b063]"
               >
                 <ArrowRight className="h-4 w-4" />
               </button>
@@ -126,10 +115,10 @@ export function TableroCliente({
               <Plus className="h-3.5 w-3.5" />
               Nueva jornada
             </Button>
-            <Button asChild variant="default">
+            <Button asChild variant="banner">
               <Link href="/jornadas/importar">
                 <FileUp className="h-3.5 w-3.5" />
-                Importar PDF
+                Cargar PDF / Foto
               </Link>
             </Button>
           </>
@@ -138,15 +127,15 @@ export function TableroCliente({
 
       {/* Aviso si el perfil laboral está incompleto */}
       {!datos.perfil.completo && (
-        <Card className="flex flex-wrap items-center justify-between gap-3 border-[var(--border-amber)] bg-[var(--amber-soft)]">
+        <Card className="flex flex-wrap items-center justify-between gap-3 bg-[var(--amber-soft)] ring-1 ring-[var(--border-amber)]">
           <div className="flex items-center gap-3">
             <UserCircle2 className="h-5 w-5 text-[var(--amber-glow)]" />
             <div>
               <p className="text-sm font-medium text-[var(--ink-primary)]">
-                Completá tu perfil laboral para habilitar los cálculos y pre-recibos
+                Completá tu perfil laboral para habilitar tus cálculos y recibos
               </p>
               <p className="text-xs text-[var(--ink-secondary)]">
-                Indicá tu nombre de planilla, categoría McDonald&apos;s y fecha de ingreso.
+                Elegí tu categoría (Empleado Principal, A o B) y fecha de ingreso.
               </p>
             </div>
           </div>
@@ -156,11 +145,28 @@ export function TableroCliente({
         </Card>
       )}
 
-      {/* Selector rápido de categoría McDonald's */}
-      <SelectorCategoriaMc perfil={perfilCompleto} valoresHoraPorCodigo={valoresHoraMc} />
+      {/* Aviso de borrador de quincena en progreso */}
+      {borradorActivo && (
+        <Card className="flex flex-wrap items-center justify-between gap-3 bg-[var(--amber-soft)] p-4 ring-1 ring-[var(--border-amber)]">
+          <div>
+            <span className="micro-label text-[var(--amber-glow)]">
+              Borrador de quincena en curso
+            </span>
+            <p className="mt-0.5 text-sm font-medium text-[var(--ink-primary)]">
+              Tenés {borradorActivo.cantidadTurnos} días cargados ({borradorActivo.archivosAgregados.length}{' '}
+              {borradorActivo.archivosAgregados.length === 1 ? 'semana' : 'semanas'}) listos para seguir sumando horarios o emitir tu recibo.
+            </p>
+          </div>
+          <Button asChild variant="amber" size="sm">
+            <Link href={`/jornadas/importar/${borradorActivo.id}`}>
+              <FolderOpen className="h-3.5 w-3.5" /> Continuar borrador
+            </Link>
+          </Button>
+        </Card>
+      )}
 
-      {/* KPIs principales con entrada escalonada */}
-      <ListaEscalonada className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
+      {/* KPIs principales */}
+      <ListaEscalonada className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <ItemAnimado>
           <TarjetaInteractiva className="h-full p-5">
             <div className="flex items-center justify-between">
@@ -170,7 +176,7 @@ export function TableroCliente({
             <p className="font-mono-num mt-2 text-3xl font-medium text-[var(--ink-primary)]">
               {formatearHoras(indicadores.centesimasTotales)}
             </p>
-            <div className="mt-3 flex flex-wrap gap-2 text-[11px] text-[var(--ink-secondary)]">
+            <div className="mt-3 flex flex-wrap gap-2 text-[11.5px] text-[var(--ink-secondary)]">
               <span>Noct: {formatearHoras(indicadores.centesimasNocturnas)}</span>
               <span>·</span>
               <span className="text-[var(--amber-glow)]">
@@ -179,8 +185,8 @@ export function TableroCliente({
               {indicadores.centesimasAdicionales > 0 && (
                 <>
                   <span>·</span>
-                  <span className="text-[#8ad1af]">
-                    Adic: {formatearHoras(indicadores.centesimasAdicionales)}
+                  <span className="text-[var(--accent-emerald)]">
+                    Ext: {formatearHoras(indicadores.centesimasAdicionales)}
                   </span>
                 </>
               )}
@@ -189,7 +195,7 @@ export function TableroCliente({
         </ItemAnimado>
 
         <ItemAnimado>
-          <TarjetaInteractiva className="h-full border-l-2 border-l-[var(--amber-glow)] p-5">
+          <TarjetaInteractiva className="h-full p-5">
             <div className="flex items-center justify-between">
               <span className="micro-label text-[var(--amber-glow)]">1.ª Quincena (01–15)</span>
               <Badge variant={indicadores.q1.cerrada ? 'emerald' : 'amber'}>
@@ -207,7 +213,7 @@ export function TableroCliente({
                     ? `/liquidaciones/${indicadores.q1.liquidacionId}`
                     : `/liquidaciones/simulador?periodo=${datos.mes}&tipo=q1`
                 }
-                className="uppercase tracking-[0.14em] text-[var(--ink-primary)] underline-offset-4 hover:text-[var(--amber-glow)] hover:underline"
+                className="font-medium uppercase tracking-[0.12em] text-[var(--ink-primary)] underline-offset-4 hover:text-[var(--amber-glow)] hover:underline"
               >
                 Ver recibo →
               </Link>
@@ -216,9 +222,9 @@ export function TableroCliente({
         </ItemAnimado>
 
         <ItemAnimado>
-          <TarjetaInteractiva className="h-full border-l-2 border-l-[#5f949b] p-5">
+          <TarjetaInteractiva className="h-full p-5">
             <div className="flex items-center justify-between">
-              <span className="micro-label text-[#94c7ce]">2.ª Quincena (16–fin)</span>
+              <span className="micro-label text-[var(--accent-teal)]">2.ª Quincena (16–fin)</span>
               <Badge variant={indicadores.q2.cerrada ? 'emerald' : 'teal'}>
                 {indicadores.q2.cerrada ? 'Cerrada' : 'Estimado'}
               </Badge>
@@ -234,7 +240,7 @@ export function TableroCliente({
                     ? `/liquidaciones/${indicadores.q2.liquidacionId}`
                     : `/liquidaciones/simulador?periodo=${datos.mes}&tipo=q2`
                 }
-                className="uppercase tracking-[0.14em] text-[var(--ink-primary)] underline-offset-4 hover:text-[var(--amber-glow)] hover:underline"
+                className="font-medium uppercase tracking-[0.12em] text-[var(--ink-primary)] underline-offset-4 hover:text-[var(--amber-glow)] hover:underline"
               >
                 Ver recibo →
               </Link>
@@ -256,51 +262,110 @@ export function TableroCliente({
                 </Badge>
               )}
             </div>
-            <p className="font-mono-num mt-2 text-3xl font-semibold text-[#f4f5f2]">
+            <p className="font-mono-num mt-2 text-3xl font-semibold text-[var(--ink-primary)]">
               {formatearPesos(indicadores.mensual.neto)}
             </p>
             <p className="mt-3 text-[11.5px] text-[var(--ink-secondary)]">
               {indicadores.motivoPresentismo ||
-                `Antigüedad Art. 51: ${datos.antiguedad.aniosCumplidos} años (${formatearPorcentajeBp(datos.antiguedad.porcentajeBp)})`}
+                `Antigüedad: ${datos.antiguedad.aniosCumplidos} años (${formatearPorcentajeBp(datos.antiguedad.porcentajeBp)})`}
             </p>
           </TarjetaInteractiva>
         </ItemAnimado>
       </ListaEscalonada>
 
-      {/* Gráfico principal mensual */}
-      <BarraMensualChart
-        diasMes={datos.diasMes}
-        mesLabel={mesLabel}
-        onSelectDia={(d) => setDiaSeleccionado(d)}
-      />
-
-      {/* Fila inferior: Gráfico anual + Acciones y Antigüedad */}
+      {/* Tarjeta de Último Recibo Emitido + Accesos útiles */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <div className="lg:col-span-2">
-          <BarraAnualChart
-            resumenAnual={datos.resumenAnual}
-            mesActivo={datos.mes}
-            anio={datos.mes.slice(0, 4)}
-            onSelectMes={navegarMes}
-          />
-        </div>
+        <Card className="flex flex-col justify-between gap-4 p-5 lg:col-span-2">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <span className="micro-label flex items-center gap-1.5 text-[var(--amber-glow)]">
+                <Receipt className="h-3.5 w-3.5" />
+                Último recibo emitido
+              </span>
+              {ultimoRecibo ? (
+                <>
+                  <h2 className="font-editorial mt-1 text-2xl font-normal uppercase tracking-[0.04em]">
+                    {formatearPeriodo(ultimoRecibo.periodo, ultimoRecibo.tipo)}
+                  </h2>
+                  <p className="mt-0.5 text-xs text-[var(--ink-secondary)]">
+                    Emitido el {formatearFecha(ultimoRecibo.cerradaAt ?? ultimoRecibo.createdAt)} ·
+                    Bruto: {formatearPesos(ultimoRecibo.bruto)}
+                  </p>
+                </>
+              ) : (
+                <>
+                  <h2 className="font-editorial mt-1 text-2xl font-normal uppercase tracking-[0.04em]">
+                    Todavía no emitiste recibos
+                  </h2>
+                  <p className="mt-1 text-xs text-[var(--ink-secondary)]">
+                    Cargá tus horarios semanales (PDF o foto), anotá tus horas extras y emití tu primer pre-recibo quincenal.
+                  </p>
+                </>
+              )}
+            </div>
+
+            {ultimoRecibo && (
+              <div className="text-right">
+                <Badge variant={ultimoRecibo.estado === 'cerrada' ? 'emerald' : 'amber'}>
+                  {ultimoRecibo.estado === 'cerrada' ? 'Cerrado' : 'Borrador'}
+                </Badge>
+                <p className="font-mono-num mt-1.5 text-2xl font-semibold text-[var(--amber-glow)]">
+                  {formatearPesos(ultimoRecibo.neto)}
+                </p>
+              </div>
+            )}
+          </div>
+
+          <div className="flex flex-wrap gap-2.5 border-t border-[var(--border-hairline)] pt-4">
+            {ultimoRecibo ? (
+              <>
+                <Button asChild variant="primary" size="sm">
+                  <Link href={`/liquidaciones/${ultimoRecibo.id}`}>
+                    <FileText className="h-3.5 w-3.5" /> Abrir recibo
+                  </Link>
+                </Button>
+                <Button asChild variant="default" size="sm">
+                  <a href={`/api/liquidaciones/${ultimoRecibo.id}/pdf`} download>
+                    <Download className="h-3.5 w-3.5" /> Descargar PDF
+                  </a>
+                </Button>
+                <Button asChild variant="ghost" size="sm">
+                  <Link href="/liquidaciones">Ver historial completo →</Link>
+                </Button>
+              </>
+            ) : (
+              <>
+                <Button asChild variant="amber" size="sm">
+                  <Link href="/jornadas/importar">
+                    <FileUp className="h-3.5 w-3.5" /> Subir horarios (PDF / Foto)
+                  </Link>
+                </Button>
+                <Button asChild variant="default" size="sm">
+                  <Link href={`/liquidaciones/simulador?periodo=${datos.mes}&tipo=q1`}>
+                    <Sparkles className="h-3.5 w-3.5" /> Simular recibo
+                  </Link>
+                </Button>
+              </>
+            )}
+          </div>
+        </Card>
 
         <Card className="flex flex-col justify-between gap-4 p-5">
           <div>
             <span className="micro-label flex items-center gap-1.5 text-[var(--amber-glow)]">
               <Award className="h-3.5 w-3.5" />
-              Antigüedad y accesos rápidos
+              Tu categoría y antigüedad
             </span>
-            <h3 className="font-editorial mt-1.5 text-2xl font-normal uppercase tracking-[0.06em]">
-              {datos.perfil.puestoNombre || 'Puesto sin asignar'}
+            <h3 className="font-editorial mt-1.5 text-2xl font-normal uppercase tracking-[0.04em]">
+              {datos.perfil.puestoNombre || 'Sin categoría'}
             </h3>
             <p className="mt-1 text-xs text-[var(--ink-secondary)]">
-              {datos.antiguedad.aniosCumplidos} años de antigüedad · Adicional vigente:{' '}
+              {datos.antiguedad.aniosCumplidos} años · Adicional:{' '}
               <strong className="text-[var(--amber-glow)]">
                 {formatearPorcentajeBp(datos.antiguedad.porcentajeBp)}
               </strong>
               {datos.antiguedad.proximoSaltoFecha && (
-                <> · Próximo salto: {formatearFecha(datos.antiguedad.proximoSaltoFecha)}</>
+                <> · Próximo aumento: {formatearFecha(datos.antiguedad.proximoSaltoFecha)}</>
               )}
             </p>
           </div>
@@ -313,19 +378,27 @@ export function TableroCliente({
               </Link>
             </Button>
             <Button asChild variant="default" className="w-full justify-start">
-              <Link href={`/jornadas?mes=${datos.mes}`}>
-                <FileText className="h-3.5 w-3.5" />
-                Ver todas las jornadas del mes
-              </Link>
-            </Button>
-            <Button asChild variant="ghost" className="w-full justify-start">
-              <Link href="/convenio">Ver escala CCT 329/2000 vigente</Link>
+              <Link href="/perfil">Cambiar categoría en Mi Perfil</Link>
             </Button>
           </div>
         </Card>
       </div>
 
-      {/* Sheet de detalle del día */}
+      {/* Gráfico principal mensual */}
+      <BarraMensualChart
+        diasMes={datos.diasMes}
+        mesLabel={mesLabel}
+        onSelectDia={(d) => setDiaSeleccionado(d)}
+      />
+
+      {/* Gráfico anual */}
+      <BarraAnualChart
+        resumenAnual={datos.resumenAnual}
+        mesActivo={datos.mes}
+        anio={datos.mes.slice(0, 4)}
+        onSelectMes={navegarMes}
+      />
+
       <DetalleDiaSheet
         dia={diaSeleccionado}
         open={Boolean(diaSeleccionado)}
@@ -342,7 +415,6 @@ export function TableroCliente({
         }}
       />
 
-      {/* Modal crear / editar jornada */}
       <ModalJornada
         open={modalJornadaOpen}
         onOpenChange={setModalJornadaOpen}

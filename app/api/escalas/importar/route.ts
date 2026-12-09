@@ -6,11 +6,11 @@ import { importarPdfConvenio } from '@/lib/servicios/importaciones-convenio';
 export const runtime = 'nodejs';
 export const maxDuration = 60;
 
-export const POST = conRuta({ rol: 'admin' }, async ({ req, usuario }) => {
+export const POST = conRuta({}, async ({ req, usuario }) => {
   const formData = await req.formData();
   const archivo = formData.get('archivo');
   if (!(archivo instanceof File)) {
-    throw new ApiError(422, 'ARCHIVO_INVALIDO', 'Adjuntá un archivo PDF en el campo "archivo".');
+    throw new ApiError(422, 'ARCHIVO_INVALIDO', 'Adjuntá un archivo PDF o imagen en el campo "archivo".');
   }
 
   const buffer = Buffer.from(await archivo.arrayBuffer());
