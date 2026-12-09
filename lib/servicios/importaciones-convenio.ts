@@ -18,6 +18,7 @@ import { extraerJsonDePdf, RESPONSE_SCHEMA_CONVENIO } from '@/lib/ia/gemini';
 import { construirPromptConvenio } from '@/lib/ia/prompts';
 import { obtenerMesActualArgentina } from '@/lib/formato';
 import type { UsuarioSesion } from '@/lib/http/sesion';
+import { invalidarCacheEscalas } from '@/lib/cache';
 import { registrarAuditoria } from './auditoria';
 import { obtenerEscalaPorId } from './escalas';
 import { validarArchivoDocumento } from './importaciones-horarios';
@@ -476,6 +477,7 @@ export async function confirmarImportacionConvenio(
       }
     });
 
+    invalidarCacheEscalas();
     return { importacionId: id, escalaId: version.id, vigenciaDesde, estado: 'confirmada' };
   });
 }

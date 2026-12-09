@@ -1,3 +1,4 @@
+import { cache } from 'react';
 import { cookies } from 'next/headers';
 import { eq } from 'drizzle-orm';
 import { obtenerDb } from '@/lib/db';
@@ -45,9 +46,9 @@ export async function borrarCookieSesion(): Promise<void> {
 
 /**
  * Implementa Sección 10.5: resuelve el usuario contra la base de datos en cada pedido.
- * Si fue desactivado o cambió de rol, refleja el estado actual al instante.
+ * Memoizado por request con React.cache() para evitar consultas duplicadas entre layout y page.
  */
-export async function obtenerUsuarioActual(): Promise<UsuarioSesion | null> {
+export const obtenerUsuarioActual = cache(async (): Promise<UsuarioSesion | null> => {
   const store = await cookies();
   const token = store.get(COOKIE_SESION)?.value;
   if (!token) return null;
@@ -70,6 +71,6 @@ export async function obtenerUsuarioActual(): Promise<UsuarioSesion | null> {
 
   if (!user || !user.activo) return null;
   return user;
-}
+});
 
 export const obtenerUsuarioSesion = obtenerUsuarioActual;

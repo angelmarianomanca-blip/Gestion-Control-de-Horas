@@ -491,9 +491,8 @@ export function TablaRevisionHorarios({
                       disabled={!esBorrador || t.esFranco}
                       value={t.esFranco ? '' : t.extrasAntesStr}
                       onChange={(e) => actualizar(idx, { extrasAntesStr: e.target.value })}
-                      className={`min-h-[36px] w-[82px] font-mono-num text-xs ${
-                        !pA.ok && !t.esFranco ? 'ring-2 ring-[var(--danger)]' : ''
-                      }`}
+                      className={`min-h-[36px] w-[82px] font-mono-num text-xs ${!pA.ok && !t.esFranco ? 'ring-2 ring-[var(--danger)]' : ''
+                        }`}
                     />
                     {!pA.ok && !t.esFranco && (
                       <span className="mt-1 block max-w-[140px] text-[10px] text-[var(--accent-danger)]">
@@ -509,9 +508,8 @@ export function TablaRevisionHorarios({
                       disabled={!esBorrador || t.esFranco}
                       value={t.esFranco ? '' : t.extrasDespuesStr}
                       onChange={(e) => actualizar(idx, { extrasDespuesStr: e.target.value })}
-                      className={`min-h-[36px] w-[82px] font-mono-num text-xs ${
-                        !pD.ok && !t.esFranco ? 'ring-2 ring-[var(--danger)]' : ''
-                      }`}
+                      className={`min-h-[36px] w-[82px] font-mono-num text-xs ${!pD.ok && !t.esFranco ? 'ring-2 ring-[var(--danger)]' : ''
+                        }`}
                     />
                     {!pD.ok && !t.esFranco && (
                       <span className="mt-1 block max-w-[140px] text-[10px] text-[var(--accent-danger)]">

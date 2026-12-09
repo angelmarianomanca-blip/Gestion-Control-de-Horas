@@ -176,13 +176,32 @@ export async function reclasificarJornadasPorFeriado(
   return contador;
 }
 
-async function mapearJornadaPublica(
-  tx: DbExecutor,
+function construirIndicePeriodosCerrados(
+  cerradas: Array<{ periodo: string; tipo: 'q1' | 'q2' | 'mensual' }>
+): Set<string> {
+  const set = new Set<string>();
+  for (const c of cerradas) {
+    set.add(`${c.periodo}:${c.tipo}`);
+  }
+  return set;
+}
+
+function esFechaCerradaEnIndice(indice: Set<string>, fechaISO: string): boolean {
+  const periodo = fechaISO.slice(0, 7);
+  const dia = Number(fechaISO.slice(8, 10));
+  return (
+    indice.has(`${periodo}:mensual`) ||
+    (dia <= 15 ? indice.has(`${periodo}:q1`) : indice.has(`${periodo}:q2`))
+  );
+}
+
+function mapearJornadaPublicaEnMemoria(
   j: typeof jornadas.$inferSelect,
   feriadosDom: Awaited<ReturnType<typeof obtenerTodosFeriadosDominio>>,
   escala: EscalaDominio | null,
-  perfil: { codigoPuesto: number; fechaIngreso: string } | null
-): Promise<JornadaPublica> {
+  perfil: { codigoPuesto: number; fechaIngreso: string } | null,
+  periodoCerrado: boolean
+): JornadaPublica {
   const fer0 = esFechaFeriadoConRecargo(j.fecha, feriadosDom);
   const fer1 = esFechaFeriadoConRecargo(sumarDiasISO(j.fecha, 1), feriadosDom);
   const minIni = parseHoraAMinutos(j.inicio);
@@ -208,8 +227,6 @@ async function mapearJornadaPublica(
     perfil,
     j.fecha.slice(0, 7)
   );
-
-  const periodoCerrado = await esFechaEnPeriodoCerrado(tx, j.usuarioId, j.fecha);
 
   return {
     id: j.id,
@@ -242,8 +259,19 @@ async function mapearJornadaPublica(
   };
 }
 
+async function mapearJornadaPublica(
+  tx: DbExecutor,
+  j: typeof jornadas.$inferSelect,
+  feriadosDom: Awaited<ReturnType<typeof obtenerTodosFeriadosDominio>>,
+  escala: EscalaDominio | null,
+  perfil: { codigoPuesto: number; fechaIngreso: string } | null
+): Promise<JornadaPublica> {
+  const periodoCerrado = await esFechaEnPeriodoCerrado(tx, j.usuarioId, j.fecha);
+  return mapearJornadaPublicaEnMemoria(j, feriadosDom, escala, perfil, periodoCerrado);
+}
+
 /**
- * Implementa RF-J1 y Regla 6.1.3: lista jornadas del usuario autenticado por mes o rango.
+ * Implementa RF-J1 y Regla 6.1.3: lista jornadas del usuario autenticado en una sola ronda paralela (sin N+1).
  */
 export async function listarJornadas(
   usuario: UsuarioSesion,
@@ -263,25 +291,39 @@ export async function listarJornadas(
   if (desde) condiciones.push(gte(jornadas.fecha, desde));
   if (hasta) condiciones.push(lte(jornadas.fecha, hasta));
 
-  const rows = await db
-    .select()
-    .from(jornadas)
-    .where(and(...condiciones))
-    .orderBy(asc(jornadas.fecha), asc(jornadas.inicio));
-
-  const feriadosDom = await obtenerTodosFeriadosDominio(db);
   const periodoRef = mes || (desde ? desde.slice(0, 7) : '2026-11');
-  const escala = await resolverEscalaVigente(db, periodoRef).catch(() => null);
-  const [perfil] = await db
-    .select({ codigoPuesto: perfilesLaborales.codigoPuesto, fechaIngreso: perfilesLaborales.fechaIngreso })
-    .from(perfilesLaborales)
-    .where(eq(perfilesLaborales.usuarioId, usuario.id))
-    .limit(1);
 
-  const items: JornadaPublica[] = [];
-  for (const r of rows) {
-    items.push(await mapearJornadaPublica(db, r, feriadosDom, escala, perfil ?? null));
-  }
+  const [rows, feriadosDom, escala, perfilRows, liqsCerradas] = await Promise.all([
+    db
+      .select()
+      .from(jornadas)
+      .where(and(...condiciones))
+      .orderBy(asc(jornadas.fecha), asc(jornadas.inicio)),
+    obtenerTodosFeriadosDominio(db),
+    resolverEscalaVigente(db, periodoRef).catch(() => null),
+    db
+      .select({ codigoPuesto: perfilesLaborales.codigoPuesto, fechaIngreso: perfilesLaborales.fechaIngreso })
+      .from(perfilesLaborales)
+      .where(eq(perfilesLaborales.usuarioId, usuario.id))
+      .limit(1),
+    db
+      .select({ periodo: liquidaciones.periodo, tipo: liquidaciones.tipo })
+      .from(liquidaciones)
+      .where(and(eq(liquidaciones.usuarioId, usuario.id), eq(liquidaciones.estado, 'cerrada')))
+  ]);
+
+  const perfil = perfilRows[0] ?? null;
+  const indiceCerrados = construirIndicePeriodosCerrados(liqsCerradas);
+
+  const items: JornadaPublica[] = rows.map((r) =>
+    mapearJornadaPublicaEnMemoria(
+      r,
+      feriadosDom,
+      escala,
+      perfil,
+      esFechaCerradaEnIndice(indiceCerrados, r.fecha)
+    )
+  );
 
   const resumen = {
     jornadasTrabajadas: items.filter((i) => i.tipo === 'trabajada').length,
@@ -297,8 +339,8 @@ export async function listarJornadas(
     items.length > 0
       ? items.every((i) => i.periodoCerrado)
       : mes
-        ? (await esFechaEnPeriodoCerrado(db, usuario.id, `${mes}-01`)) &&
-          (await esFechaEnPeriodoCerrado(db, usuario.id, `${mes}-16`))
+        ? esFechaCerradaEnIndice(indiceCerrados, `${mes}-01`) &&
+          esFechaCerradaEnIndice(indiceCerrados, `${mes}-16`)
         : false;
 
   return { data: items, resumen, periodoCerrado };

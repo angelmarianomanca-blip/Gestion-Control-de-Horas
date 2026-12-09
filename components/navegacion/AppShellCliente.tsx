@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
@@ -27,11 +27,9 @@ import type { AlertaInApp } from '@/lib/servicios/alertas';
 
 export function AppShellCliente({
   usuario,
-  alertas,
   children
 }: {
   usuario: UsuarioSesion;
-  alertas: AlertaInApp[];
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
@@ -39,21 +37,60 @@ export function AppShellCliente({
   const { theme, setTheme } = useTheme();
   const { esAppInstalada } = usePwaInstall();
 
+  const [alertas, setAlertas] = useState<AlertaInApp[]>([]);
   const [alertasAbiertas, setAlertasAbiertas] = useState(false);
   const [masMovilAbierto, setMasMovilAbierto] = useState(false);
   const [instalarAbierto, setInstalarAbierto] = useState(false);
+  const [rutaPendiente, setRutaPendiente] = useState<string | null>(null);
+
+  // Limpiar indicador optimista cuando termina la navegación
+  useEffect(() => {
+    setRutaPendiente(null);
+  }, [pathname]);
+
+  // Carga no bloqueante de alertas en segundo plano para no frenar ninguna navegación
+  useEffect(() => {
+    let cancelado = false;
+    const cargarAlertas = async () => {
+      try {
+        const res = await fetch('/api/alertas');
+        if (!res.ok || cancelado) return;
+        const json = await res.json();
+        if (!cancelado && Array.isArray(json)) {
+          setAlertas(json);
+        }
+      } catch {
+        // Silencioso en segundo plano
+      }
+    };
+    const timer = setTimeout(cargarAlertas, 150);
+    return () => {
+      cancelado = true;
+      clearTimeout(timer);
+    };
+  }, [pathname]);
 
   const navItems = [
     { href: '/', label: 'Inicio', match: (p: string) => p === '/' },
     { href: '/jornadas', label: 'Jornadas', match: (p: string) => p.startsWith('/jornadas') },
-    { href: '/liquidaciones', label: 'Liquidaciones', match: (p: string) => p.startsWith('/liquidaciones') },
-    { href: '/convenio', label: 'Escala Salarial', match: (p: string) => p.startsWith('/convenio') },
+    {
+      href: '/liquidaciones',
+      label: 'Liquidaciones',
+      match: (p: string) => p.startsWith('/liquidaciones')
+    },
+    {
+      href: '/convenio',
+      label: 'Escala Salarial',
+      match: (p: string) => p.startsWith('/convenio')
+    },
     { href: '/feriados', label: 'Feriados', match: (p: string) => p.startsWith('/feriados') },
     ...(usuario.rol === 'admin'
       ? [{ href: '/usuarios', label: 'Usuarios', match: (p: string) => p.startsWith('/usuarios') }]
       : []),
     { href: '/perfil', label: 'Perfil', match: (p: string) => p.startsWith('/perfil') }
   ];
+
+  const rutaActiva = rutaPendiente ?? pathname;
 
   const salir = async () => {
     await fetch('/api/auth/logout', { method: 'POST' });
@@ -66,8 +103,21 @@ export function AppShellCliente({
     <div className="sigch-bg-atmosphere flex min-h-screen flex-col">
       {/* Barra superior única moderna */}
       <header className="no-print sticky top-0 z-40 flex h-[62px] sm:h-[68px] items-center justify-between gap-4 border-b border-[var(--border-hairline)] bg-[var(--bg-glass)] px-4 sm:px-7 backdrop-blur-xl">
+        {/* Indicador ultra-rápido de navegación en curso */}
+        {rutaPendiente && (
+          <motion.div
+            initial={{ scaleX: 0 }}
+            animate={{ scaleX: 0.88 }}
+            transition={{ duration: 0.45, ease: 'easeOut' }}
+            style={{ transformOrigin: '0% 50%' }}
+            className="pointer-events-none absolute inset-x-0 top-0 h-[2.5px] bg-[var(--amber-glow)]"
+          />
+        )}
+
         <Link
           href="/"
+          prefetch={true}
+          onClick={() => pathname !== '/' && setRutaPendiente('/')}
           className="inline-flex items-center gap-2.5"
         >
           <span className="h-2.5 w-2.5 rounded-full bg-[var(--amber-glow)]" />
@@ -76,14 +126,19 @@ export function AppShellCliente({
           </span>
         </Link>
 
-        {/* Navegación horizontal escritorio */}
+        {/* Navegación horizontal escritorio con respuesta instantánea */}
         <nav className="hidden lg:flex items-center gap-1" aria-label="Módulos SIGCH">
           {navItems.map((it) => {
-            const active = it.match(pathname);
+            const active = it.match(rutaActiva);
             return (
               <Link
                 key={it.href}
                 href={it.href}
+                prefetch={true}
+                onMouseEnter={() => router.prefetch(it.href)}
+                onClick={() => {
+                  if (!it.match(pathname)) setRutaPendiente(it.href);
+                }}
                 className={`relative rounded-full px-3.5 py-2 text-[10.5px] font-medium uppercase tracking-[0.16em] transition-colors ${
                   active
                     ? 'text-[var(--ink-primary)]'
@@ -94,7 +149,7 @@ export function AppShellCliente({
                 {active && (
                   <motion.span
                     layoutId="sigch-nav-underline"
-                    transition={{ type: 'spring', stiffness: 380, damping: 32 }}
+                    transition={{ type: 'spring', stiffness: 500, damping: 36 }}
                     className="absolute inset-x-3.5 bottom-0.5 h-[2px] rounded-full bg-[var(--amber-glow)]"
                   />
                 )}
@@ -173,8 +228,10 @@ export function AppShellCliente({
       >
         <Link
           href="/"
+          prefetch={true}
+          onClick={() => pathname !== '/' && setRutaPendiente('/')}
           className={`flex min-h-[60px] flex-col items-center justify-center gap-1 text-[9.5px] uppercase tracking-[0.1em] ${
-            pathname === '/' ? 'text-[var(--amber-glow)] font-semibold' : 'text-[var(--ink-muted)]'
+            rutaActiva === '/' ? 'text-[var(--amber-glow)] font-semibold' : 'text-[var(--ink-muted)]'
           }`}
         >
           <Home className="h-4 w-4" />
@@ -182,8 +239,12 @@ export function AppShellCliente({
         </Link>
         <Link
           href="/jornadas/importar"
+          prefetch={true}
+          onClick={() =>
+            !pathname.startsWith('/jornadas/importar') && setRutaPendiente('/jornadas/importar')
+          }
           className={`flex min-h-[60px] flex-col items-center justify-center gap-1 text-[9.5px] uppercase tracking-[0.1em] ${
-            pathname.startsWith('/jornadas/importar')
+            rutaActiva.startsWith('/jornadas/importar')
               ? 'text-[var(--amber-glow)] font-semibold'
               : 'text-[var(--ink-muted)]'
           }`}
@@ -193,8 +254,12 @@ export function AppShellCliente({
         </Link>
         <Link
           href="/liquidaciones"
+          prefetch={true}
+          onClick={() =>
+            !pathname.startsWith('/liquidaciones') && setRutaPendiente('/liquidaciones')
+          }
           className={`flex min-h-[60px] flex-col items-center justify-center gap-1 text-[9.5px] uppercase tracking-[0.1em] ${
-            pathname.startsWith('/liquidaciones')
+            rutaActiva.startsWith('/liquidaciones')
               ? 'text-[var(--amber-glow)] font-semibold'
               : 'text-[var(--ink-muted)]'
           }`}
@@ -204,8 +269,10 @@ export function AppShellCliente({
         </Link>
         <Link
           href="/convenio"
+          prefetch={true}
+          onClick={() => !pathname.startsWith('/convenio') && setRutaPendiente('/convenio')}
           className={`flex min-h-[60px] flex-col items-center justify-center gap-1 text-[9.5px] uppercase tracking-[0.1em] ${
-            pathname.startsWith('/convenio')
+            rutaActiva.startsWith('/convenio')
               ? 'text-[var(--amber-glow)] font-semibold'
               : 'text-[var(--ink-muted)]'
           }`}

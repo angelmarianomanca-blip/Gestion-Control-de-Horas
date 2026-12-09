@@ -8,6 +8,11 @@ import {
   type FeriadoDominio
 } from '@/lib/dominio/feriados-reglas';
 import type { UsuarioSesion } from '@/lib/http/sesion';
+import {
+  guardarCacheFeriados,
+  invalidarCacheFeriados,
+  leerCacheFeriados
+} from '@/lib/cache';
 import { registrarAuditoria } from './auditoria';
 import { reclasificarJornadasPorFeriado } from './jornadas';
 
@@ -18,8 +23,13 @@ function exigirAdmin(usuario: UsuarioSesion) {
 }
 
 export async function obtenerTodosFeriadosDominio(tx: DbExecutor): Promise<FeriadoDominio[]> {
+  const esDbRaiz = tx === obtenerDb();
+  if (esDbRaiz) {
+    const cached = leerCacheFeriados<FeriadoDominio[]>();
+    if (cached) return cached;
+  }
   const rows = await tx.select().from(feriados).orderBy(asc(feriados.fecha));
-  return rows.map((r) => ({
+  const res: FeriadoDominio[] = rows.map((r) => ({
     id: r.id,
     fecha: r.fecha,
     nombre: r.nombre,
@@ -27,6 +37,8 @@ export async function obtenerTodosFeriadosDominio(tx: DbExecutor): Promise<Feria
     aplicaRecargo: r.aplicaRecargo,
     activo: r.activo
   }));
+  if (esDbRaiz) guardarCacheFeriados(res);
+  return res;
 }
 
 /**
@@ -82,6 +94,7 @@ export async function crearFeriado(usuario: UsuarioSesion, datosSinValidar: unkn
       despues: { ...creado, jornadasReclasificadas }
     });
 
+    invalidarCacheFeriados();
     return { ...creado, jornadasReclasificadas };
   });
 }
@@ -142,6 +155,7 @@ export async function editarFeriado(
       despues: { ...editado, jornadasReclasificadas }
     });
 
+    invalidarCacheFeriados();
     return { ...editado, jornadasReclasificadas };
   });
 }

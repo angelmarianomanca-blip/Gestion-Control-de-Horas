@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState, useTransition } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -66,9 +66,26 @@ export function JornadasCliente({
   };
 }) {
   const router = useRouter();
+  const [isPending, startTransition] = useTransition();
+  const [mesOptimista, setMesOptimista] = useState(mes);
+  const [eliminadosIds, setEliminadosIds] = useState<number[]>([]);
   const [filtroTipo, setFiltroTipo] = useState<string>('todos');
   const [filtroQuincena, setFiltroQuincena] = useState<string>('todas');
   const [busqueda, setBusqueda] = useState('');
+
+  useEffect(() => {
+    setMesOptimista(mes);
+    setEliminadosIds([]);
+    router.prefetch(`/jornadas?mes=${cambiarMes(mes, -1)}`);
+    router.prefetch(`/jornadas?mes=${cambiarMes(mes, 1)}`);
+  }, [mes, jornadas, router]);
+
+  const navegarMes = (nuevoMes: string) => {
+    setMesOptimista(nuevoMes);
+    startTransition(() => {
+      router.push(`/jornadas?mes=${nuevoMes}`);
+    });
+  };
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editarItem, setEditarItem] = useState<JornadaPublica | null>(null);
@@ -77,6 +94,7 @@ export function JornadasCliente({
 
   const filtradas = useMemo(() => {
     return jornadas.filter((j) => {
+      if (eliminadosIds.includes(j.id)) return false;
       if (filtroTipo !== 'todos' && j.tipo !== filtroTipo) return false;
       const dia = Number(j.fecha.slice(8, 10));
       if (filtroQuincena === 'q1' && dia > 15) return false;
@@ -88,19 +106,22 @@ export function JornadasCliente({
       }
       return true;
     });
-  }, [jornadas, filtroTipo, filtroQuincena, busqueda]);
+  }, [jornadas, eliminadosIds, filtroTipo, filtroQuincena, busqueda]);
 
   const confirmarEliminar = async () => {
     if (!eliminarItem) return;
+    const idBorrar = eliminarItem.id;
     setEliminando(true);
+    setEliminadosIds((prev) => [...prev, idBorrar]);
+    setEliminarItem(null);
     try {
-      const res = await accionEliminarJornada(eliminarItem.id);
+      const res = await accionEliminarJornada(idBorrar);
       if (!res.ok) {
+        setEliminadosIds((prev) => prev.filter((x) => x !== idBorrar));
         toast.error(res.error.message);
         return;
       }
       toast.success('Jornada eliminada.');
-      setEliminarItem(null);
       router.refresh();
     } finally {
       setEliminando(false);
@@ -119,18 +140,19 @@ export function JornadasCliente({
               <button
                 type="button"
                 aria-label="Mes anterior"
-                onClick={() => router.push(`/jornadas?mes=${cambiarMes(mes, -1)}`)}
+                onClick={() => navegarMes(cambiarMes(mesOptimista, -1))}
                 className="grid h-10 w-10 cursor-pointer place-items-center transition-colors hover:bg-[#e0b063]"
               >
                 <ArrowLeft className="h-4 w-4" />
               </button>
               <span className="font-mono-num min-w-[88px] border-x border-[#10181a]/15 px-3 text-center text-xs font-semibold">
-                {mes}
+                {mesOptimista}
+                {isPending ? ' …' : ''}
               </span>
               <button
                 type="button"
                 aria-label="Mes siguiente"
-                onClick={() => router.push(`/jornadas?mes=${cambiarMes(mes, 1)}`)}
+                onClick={() => navegarMes(cambiarMes(mesOptimista, 1))}
                 className="grid h-10 w-10 cursor-pointer place-items-center transition-colors hover:bg-[#e0b063]"
               >
                 <ArrowRight className="h-4 w-4" />

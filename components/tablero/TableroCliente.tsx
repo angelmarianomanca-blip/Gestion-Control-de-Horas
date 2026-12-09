@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState, useTransition } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -57,13 +57,24 @@ export function TableroCliente({
   borradorActivo?: ResumenBorradorHorarios | null;
 }) {
   const router = useRouter();
+  const [isPending, startTransition] = useTransition();
+  const [mesOptimista, setMesOptimista] = useState(datos.mes);
   const [diaSeleccionado, setDiaSeleccionado] = useState<DiaTablero | null>(null);
   const [modalJornadaOpen, setModalJornadaOpen] = useState(false);
   const [jornadaEditar, setJornadaEditar] = useState<JornadaPublica | null>(null);
   const [fechaModal, setFechaModal] = useState<string>(`${datos.mes}-01`);
 
+  useEffect(() => {
+    setMesOptimista(datos.mes);
+    router.prefetch(`/?mes=${cambiarMesISO(datos.mes, -1)}`);
+    router.prefetch(`/?mes=${cambiarMesISO(datos.mes, 1)}`);
+  }, [datos.mes, router]);
+
   const navegarMes = (nuevoMes: string) => {
-    router.push(`/?mes=${nuevoMes}`);
+    setMesOptimista(nuevoMes);
+    startTransition(() => {
+      router.push(`/?mes=${nuevoMes}`);
+    });
   };
 
   const mesLabel = formatearPeriodo(datos.mes);
@@ -87,18 +98,19 @@ export function TableroCliente({
               <button
                 type="button"
                 aria-label="Mes anterior"
-                onClick={() => navegarMes(cambiarMesISO(datos.mes, -1))}
+                onClick={() => navegarMes(cambiarMesISO(mesOptimista, -1))}
                 className="grid h-10 w-10 cursor-pointer place-items-center transition-colors hover:bg-[#e0b063]"
               >
                 <ArrowLeft className="h-4 w-4" />
               </button>
               <span className="font-mono-num min-w-[88px] border-x border-[#10181a]/15 px-3 text-center text-xs font-semibold">
-                {datos.mes}
+                {mesOptimista}
+                {isPending ? ' …' : ''}
               </span>
               <button
                 type="button"
                 aria-label="Mes siguiente"
-                onClick={() => navegarMes(cambiarMesISO(datos.mes, 1))}
+                onClick={() => navegarMes(cambiarMesISO(mesOptimista, 1))}
                 className="grid h-10 w-10 cursor-pointer place-items-center transition-colors hover:bg-[#e0b063]"
               >
                 <ArrowRight className="h-4 w-4" />

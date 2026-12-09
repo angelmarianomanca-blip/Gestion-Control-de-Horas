@@ -11,6 +11,11 @@ import {
 } from '@/lib/esquemas/escalas';
 import type { EscalaDominio, FilaEscalaDominio } from '@/lib/dominio/motor-liquidacion';
 import type { UsuarioSesion } from '@/lib/http/sesion';
+import {
+  guardarCacheEscala,
+  invalidarCacheEscalas,
+  leerCacheEscala
+} from '@/lib/cache';
 import { registrarAuditoria } from './auditoria';
 
 export interface EscalaDetalle extends EscalaDominio {
@@ -60,19 +65,21 @@ async function hidratarEscala(
   tx: DbExecutor,
   version: typeof versionesEscala.$inferSelect
 ): Promise<EscalaDetalle> {
-  const filasRows = await tx
-    .select()
-    .from(escalaFilas)
-    .where(eq(escalaFilas.versionEscalaId, version.id))
-    .orderBy(asc(escalaFilas.orden));
+  const [filasRows, creadorRows, enUso] = await Promise.all([
+    tx
+      .select()
+      .from(escalaFilas)
+      .where(eq(escalaFilas.versionEscalaId, version.id))
+      .orderBy(asc(escalaFilas.orden)),
+    tx
+      .select({ nombre: usuarios.nombre })
+      .from(usuarios)
+      .where(eq(usuarios.id, version.creadoPorId))
+      .limit(1),
+    escalaEnUsoPorCerrada(tx, version.id)
+  ]);
 
-  const [creador] = await tx
-    .select({ nombre: usuarios.nombre })
-    .from(usuarios)
-    .where(eq(usuarios.id, version.creadoPorId))
-    .limit(1);
-
-  const enUso = await escalaEnUsoPorCerrada(tx, version.id);
+  const creador = creadorRows[0];
   const parametros: ParametrosEscala = esquemaParametrosEscala.parse(JSON.parse(version.parametros));
 
   const filas: FilaEscalaDominio[] = filasRows.map((r) => ({
@@ -109,6 +116,12 @@ export async function resolverEscalaVigente(
   tx: DbExecutor,
   periodo: string
 ): Promise<EscalaDetalle> {
+  const esDbRaiz = tx === obtenerDb();
+  if (esDbRaiz) {
+    const cached = leerCacheEscala<EscalaDetalle>(periodo);
+    if (cached) return cached;
+  }
+
   const [version] = await tx
     .select()
     .from(versionesEscala)
@@ -124,7 +137,9 @@ export async function resolverEscalaVigente(
     );
   }
 
-  return hidratarEscala(tx, version);
+  const hidratada = await hidratarEscala(tx, version);
+  if (esDbRaiz) guardarCacheEscala(periodo, hidratada);
+  return hidratada;
 }
 
 export async function verificarPuestoExisteEnEscalas(
@@ -145,36 +160,55 @@ export async function verificarPuestoExisteEnEscalas(
 }
 
 /**
- * Implementa RF-E2: historial de versiones de escala ordenadas por vigencia descendente.
+ * Implementa RF-E2: historial de versiones de escala en una sola ronda paralela (sin N+1).
  */
 export async function listarEscalas() {
   const db = obtenerDb();
-  const versiones = await db
-    .select()
-    .from(versionesEscala)
-    .orderBy(desc(versionesEscala.vigenciaDesde), desc(versionesEscala.id));
+  const [versiones, todasFilas, todosUsuarios, liqsCerradas] = await Promise.all([
+    db
+      .select()
+      .from(versionesEscala)
+      .orderBy(desc(versionesEscala.vigenciaDesde), desc(versionesEscala.id)),
+    db
+      .select({ versionEscalaId: escalaFilas.versionEscalaId, puestos: escalaFilas.puestos })
+      .from(escalaFilas),
+    db.select({ id: usuarios.id, nombre: usuarios.nombre }).from(usuarios),
+    db
+      .select({ versionEscalaId: liquidaciones.versionEscalaId })
+      .from(liquidaciones)
+      .where(eq(liquidaciones.estado, 'cerrada'))
+  ]);
 
-  const resultado = [];
-  for (const v of versiones) {
-    const det = await hidratarEscala(db, v);
-    const cantidadPuestos = det.filas.reduce((s, f) => s + f.puestos.length, 0);
-    resultado.push({
-      id: det.id,
-      nombre: det.nombre,
-      convenio: det.convenio,
-      rama: det.rama,
-      vigenciaDesde: det.vigenciaDesde,
-      origen: det.origen,
-      parcial: det.parcial,
-      activa: det.activa,
-      cantidadFilas: det.filas.length,
-      cantidadPuestos,
-      enUsoPorLiquidacionCerrada: det.enUsoPorLiquidacionCerrada,
-      creadoPor: det.creadoPor,
-      createdAt: det.createdAt
-    });
+  const usuariosMap = new Map(todosUsuarios.map((u) => [u.id, u.nombre]));
+  const enUsoSet = new Set(liqsCerradas.map((l) => l.versionEscalaId));
+  const conteoPorEscala = new Map<number, { filas: number; puestos: number }>();
+
+  for (const f of todasFilas) {
+    const prev = conteoPorEscala.get(f.versionEscalaId) ?? { filas: 0, puestos: 0 };
+    const lista = JSON.parse(f.puestos) as PuestoEscala[];
+    prev.filas += 1;
+    prev.puestos += lista.length;
+    conteoPorEscala.set(f.versionEscalaId, prev);
   }
-  return resultado;
+
+  return versiones.map((v) => {
+    const c = conteoPorEscala.get(v.id) ?? { filas: 0, puestos: 0 };
+    return {
+      id: v.id,
+      nombre: v.nombre,
+      convenio: v.convenio,
+      rama: v.rama,
+      vigenciaDesde: v.vigenciaDesde,
+      origen: v.origen,
+      parcial: v.parcial,
+      activa: v.activa,
+      cantidadFilas: c.filas,
+      cantidadPuestos: c.puestos,
+      enUsoPorLiquidacionCerrada: enUsoSet.has(v.id),
+      creadoPor: usuariosMap.get(v.creadoPorId) ?? null,
+      createdAt: v.createdAt
+    };
+  });
 }
 
 /**
@@ -275,6 +309,7 @@ export async function crearEscala(
     return version.id;
   });
 
+  invalidarCacheEscalas();
   return obtenerEscalaPorId(nuevaId);
 }
 
@@ -368,5 +403,6 @@ export async function editarEscala(
     });
   });
 
+  invalidarCacheEscalas();
   return obtenerEscalaPorId(id);
 }

@@ -3,6 +3,7 @@ import { drizzle, type LibSQLDatabase } from 'drizzle-orm/libsql';
 import * as schema from './schema';
 import fs from 'node:fs';
 import path from 'node:path';
+import { limpiarTodoElCache } from '@/lib/cache';
 
 export type SigchDb = LibSQLDatabase<typeof schema>;
 export type SigchTx = Parameters<Parameters<SigchDb['transaction']>[0]>[0];
@@ -49,6 +50,7 @@ export function obtenerClienteLibsql(): Client {
  * Permite inyectar una base SQLite temporal o en memoria en tests de integración.
  */
 export function configurarDbParaTests(url: string): { client: Client; db: SigchDb } {
+  limpiarTodoElCache();
   const conn = crearConexion(url);
   global.__sigchDbClient = conn.client;
   global.__sigchDb = conn.db;
@@ -56,6 +58,7 @@ export function configurarDbParaTests(url: string): { client: Client; db: SigchD
 }
 
 export function resetearConexionGlobal() {
+  limpiarTodoElCache();
   if (global.__sigchDbClient) {
     global.__sigchDbClient.close();
   }

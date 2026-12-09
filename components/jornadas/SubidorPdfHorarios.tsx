@@ -86,7 +86,7 @@ export function SubidorPdfHorarios({
           setIaNoConfigurada(true);
           setErrorMsg(
             json?.error?.message ||
-              'El lector automático no está configurado en el servidor. Podés cargar tus jornadas manualmente.'
+            'El lector automático no está configurado en el servidor. Podés cargar tus jornadas manualmente.'
           );
           return;
         }
@@ -95,19 +95,19 @@ export function SubidorPdfHorarios({
           setEmpleadosDetectados(lista);
           setErrorMsg(
             json?.error?.message ||
-              `No encontramos a «${objetivo}» en el archivo. Elegí uno de los nombres detectados abajo.`
+            `No encontramos a «${objetivo}» en el archivo. Elegí uno de los nombres detectados abajo.`
           );
           return;
         }
         const detalles = Array.isArray(json?.error?.details)
           ? (json.error.details as Array<{ campo?: string; mensaje?: string }>)
-              .slice(0, 3)
-              .map((d) => `${d.campo ? `${d.campo}: ` : ''}${d.mensaje ?? ''}`)
-              .join(' · ')
+            .slice(0, 3)
+            .map((d) => `${d.campo ? `${d.campo}: ` : ''}${d.mensaje ?? ''}`)
+            .join(' · ')
           : '';
         setErrorMsg(
           (json?.error?.message || 'Error al analizar el archivo de horarios.') +
-            (detalles ? ` (${detalles})` : '')
+          (detalles ? ` (${detalles})` : '')
         );
         return;
       }
@@ -256,11 +256,10 @@ export function SubidorPdfHorarios({
               setErrorMsg('');
             }
           }}
-          className={`mt-5 flex min-h-[195px] cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed p-6 text-center transition-colors ${
-            arrastrando
+          className={`mt-5 flex min-h-[195px] cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed p-6 text-center transition-colors ${arrastrando
               ? 'border-[var(--amber-glow)] bg-[var(--amber-soft)]'
               : 'border-[var(--border-strong)] bg-[var(--bg-deep)] hover:border-[var(--amber-glow)]'
-          }`}
+            }`}
         >
           <input
             type="file"

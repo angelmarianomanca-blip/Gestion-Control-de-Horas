@@ -6,6 +6,10 @@ import { motion } from 'framer-motion';
 import { Clock, ShieldAlert, UserCheck } from 'lucide-react';
 import { toast } from 'sonner';
 import { accionCrearJornada, accionEditarJornada } from '@/lib/acciones';
+import {
+  calcularFranjaRealConExtras,
+  clasificarJornada
+} from '@/lib/dominio/clasificador-jornada';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
@@ -118,6 +122,33 @@ export function ModalJornada({
       return;
     }
 
+    // Cálculo instantáneo (0ms) en cliente para respuesta inmediata al escribir
+    if (tipo === 'trabajada' && iniNorm.ok && finNorm.ok) {
+      try {
+        const real = calcularFranjaRealConExtras(iniNorm.hora, finNorm.hora, extAntesMin, extDespuesMin);
+        const local = clasificarJornada(
+          {
+            fecha,
+            tipo,
+            inicio: real.inicio,
+            fin: real.fin,
+            programadoInicio: iniNorm.hora,
+            programadoFin: finNorm.hora,
+            extrasAntesMin: extAntesMin,
+            extrasDespuesMin: extDespuesMin,
+            gerenteAutoriza: gerenteAutoriza.trim() || null
+          },
+          []
+        );
+        setPreview((prev) => ({
+          ...local,
+          importeEstimado: prev?.importeEstimado ?? 0
+        }));
+      } catch {
+        // Ignorar si la franja es inválida momentáneamente
+      }
+    }
+
     const ctrl = new AbortController();
     const timer = setTimeout(async () => {
       setCargandoPreview(true);
@@ -145,7 +176,7 @@ export function ModalJornada({
       } finally {
         setCargandoPreview(false);
       }
-    }, 180);
+    }, 100);
 
     return () => {
       clearTimeout(timer);

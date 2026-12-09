@@ -2,6 +2,9 @@ import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
   serverExternalPackages: ['@libsql/client', '@react-pdf/renderer', 'bcryptjs'],
+  experimental: {
+    optimizePackageImports: ['lucide-react', 'framer-motion', 'chart.js']
+  },
   async headers() {
     return [
       {

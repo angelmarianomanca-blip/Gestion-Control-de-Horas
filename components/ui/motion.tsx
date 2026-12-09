@@ -4,7 +4,7 @@ import React from 'react';
 import { motion } from 'framer-motion';
 import { cn } from '@/lib/utils';
 
-const EASE_EDITORIAL: [number, number, number, number] = [0.22, 1, 0.36, 1];
+const EASE_SNAPPY: [number, number, number, number] = [0.22, 1, 0.36, 1];
 
 export function PaginaAnimada({
   children,
@@ -15,9 +15,9 @@ export function PaginaAnimada({
 }) {
   return (
     <motion.div
-      initial={{ opacity: 0, y: 12 }}
+      initial={{ opacity: 0, y: 6 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.38, ease: EASE_EDITORIAL }}
+      transition={{ duration: 0.16, ease: EASE_SNAPPY }}
       className={className}
     >
       {children}
@@ -39,7 +39,7 @@ export function ListaEscalonada({
       variants={{
         hidden: {},
         visible: {
-          transition: { staggerChildren: 0.05 }
+          transition: { staggerChildren: 0.025 }
         }
       }}
       className={className}
@@ -59,11 +59,11 @@ export function ItemAnimado({
   return (
     <motion.div
       variants={{
-        hidden: { opacity: 0, y: 12 },
+        hidden: { opacity: 0, y: 8 },
         visible: {
           opacity: 1,
           y: 0,
-          transition: { duration: 0.34, ease: EASE_EDITORIAL }
+          transition: { duration: 0.16, ease: EASE_SNAPPY }
         }
       }}
       className={className}
@@ -84,11 +84,11 @@ export function TarjetaInteractiva({
 }) {
   return (
     <motion.div
-      whileHover={{ y: -2, transition: { duration: 0.18, ease: EASE_EDITORIAL } }}
+      whileHover={{ y: -2, transition: { duration: 0.12, ease: EASE_SNAPPY } }}
       whileTap={onClick ? { scale: 0.99 } : undefined}
       onClick={onClick}
       className={cn(
-        'rounded-2xl bg-[var(--bg-surface)] shadow-[var(--shadow-card)] ring-1 ring-[var(--border-hairline)] transition-all duration-200 hover:ring-[var(--border-strong)]',
+        'rounded-2xl bg-[var(--bg-surface)] shadow-[var(--shadow-card)] ring-1 ring-[var(--border-hairline)] transition-all duration-150 hover:ring-[var(--border-strong)]',
         className
       )}
     >

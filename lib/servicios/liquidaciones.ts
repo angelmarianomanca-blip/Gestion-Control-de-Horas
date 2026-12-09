@@ -293,7 +293,8 @@ export async function obtenerLiquidacionPorId(
 }
 
 /**
- * Implementa RF-L9: listado de liquidaciones del usuario con filtros por año, tipo y estado.
+ * Implementa RF-L9: listado de liquidaciones optimizado (usa snapshots para cerradas/anuladas
+ * y ejecuta en paralelo los borradores sin N+1 secuencial).
  */
 export async function listarLiquidaciones(
   usuario: UsuarioSesion,
@@ -313,27 +314,44 @@ export async function listarLiquidaciones(
     return true;
   });
 
-  const data = [];
-  for (const r of filtradas) {
-    const det = await obtenerLiquidacionPorId(usuario, r.id);
-    data.push({
-      id: r.id,
-      periodo: r.periodo,
-      tipo: r.tipo,
-      estado: r.estado,
-      presentismoModo: r.presentismoModo,
-      escalaNombre: det.escala.nombre,
-      centesimasTotales: det.resumenHoras.centesimasTotales,
-      bruto: det.totales.bruto,
-      neto: det.totales.neto,
-      netoOficial: r.netoOficial,
-      diferenciaOficial: det.diferenciaOficial,
-      cerradaAt: r.cerradaAt,
-      createdAt: r.createdAt
-    });
-  }
-
-  return data;
+  return Promise.all(
+    filtradas.map(async (r) => {
+      if ((r.estado === 'cerrada' || r.estado === 'anulada') && r.snapshot) {
+        const snap = JSON.parse(r.snapshot) as ResultadoLiquidacion;
+        return {
+          id: r.id,
+          periodo: r.periodo,
+          tipo: r.tipo,
+          estado: r.estado,
+          presentismoModo: r.presentismoModo,
+          escalaNombre: snap.escala.nombre,
+          centesimasTotales: snap.resumenHoras.centesimasTotales,
+          bruto: snap.totales.bruto,
+          neto: snap.totales.neto,
+          netoOficial: r.netoOficial,
+          diferenciaOficial: r.netoOficial !== null ? snap.totales.neto - r.netoOficial : null,
+          cerradaAt: r.cerradaAt,
+          createdAt: r.createdAt
+        };
+      }
+      const det = await obtenerLiquidacionPorId(usuario, r.id);
+      return {
+        id: r.id,
+        periodo: r.periodo,
+        tipo: r.tipo,
+        estado: r.estado,
+        presentismoModo: r.presentismoModo,
+        escalaNombre: det.escala.nombre,
+        centesimasTotales: det.resumenHoras.centesimasTotales,
+        bruto: det.totales.bruto,
+        neto: det.totales.neto,
+        netoOficial: r.netoOficial,
+        diferenciaOficial: det.diferenciaOficial,
+        cerradaAt: r.cerradaAt,
+        createdAt: r.createdAt
+      };
+    })
+  );
 }
 
 /**
