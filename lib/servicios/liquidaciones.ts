@@ -13,7 +13,7 @@ import {
 } from '@/lib/dominio/motor-liquidacion';
 import { esFechaFeriadoConRecargo } from '@/lib/dominio/feriados-reglas';
 import { minutosACentesimas } from '@/lib/dominio/clasificador-jornada';
-import { diaSemanaNumero, diasEnMes, formatearFecha } from '@/lib/formato';
+import { diaSemanaNumero, diasEnMes, formatearFecha, nombreDiaCorto } from '@/lib/formato';
 import type { UsuarioSesion } from '@/lib/http/sesion';
 import { registrarAuditoria } from './auditoria';
 import { resolverEscalaVigente } from './escalas';
@@ -31,6 +31,27 @@ export interface DetalleExtraGerente {
   gerenteAutoriza: string | null;
 }
 
+export interface JornadaResumenRecibo {
+  id: number;
+  fecha: string;
+  diaCorto: string;
+  tipo: 'trabajada' | 'franco' | 'ausencia_injustificada' | 'ausencia_justificada' | 'licencia_anual';
+  programadoInicio: string | null;
+  programadoFin: string | null;
+  inicio: string | null;
+  fin: string | null;
+  extrasAntesMin: number;
+  extrasDespuesMin: number;
+  gerenteAutoriza: string | null;
+  centesimasTotales: number;
+  centesimasNocturnas: number;
+  centesimasFeriado: number;
+  centesimasAdicionales: number;
+  esFeriado: boolean;
+  nombreFeriado: string | null;
+  observacion: string | null;
+}
+
 export interface LiquidacionDetallePublica extends ResultadoLiquidacion {
   id: number | null;
   estado: 'simulacion' | 'borrador' | 'cerrada' | 'anulada';
@@ -42,6 +63,7 @@ export interface LiquidacionDetallePublica extends ResultadoLiquidacion {
   anuladaAt: string | null;
   createdAt: string | null;
   anexoExtrasGerentes: DetalleExtraGerente[];
+  jornadasDetalle: JornadaResumenRecibo[];
 }
 
 export async function agregarJornadasDePeriodo(
@@ -84,6 +106,29 @@ export async function agregarJornadasDePeriodo(
   let minutosTotales = 0;
 
   const anexoExtrasGerentes: DetalleExtraGerente[] = [];
+  const jornadasDetalle: JornadaResumenRecibo[] = delTramo.map((j) => {
+    const fer = esFechaFeriadoConRecargo(j.fecha, feriadosDom);
+    return {
+      id: j.id,
+      fecha: j.fecha,
+      diaCorto: nombreDiaCorto(j.fecha),
+      tipo: j.tipo,
+      programadoInicio: j.programadoInicio,
+      programadoFin: j.programadoFin,
+      inicio: j.inicio,
+      fin: j.fin,
+      extrasAntesMin: j.extrasAntesMin,
+      extrasDespuesMin: j.extrasDespuesMin,
+      gerenteAutoriza: j.gerenteAutoriza,
+      centesimasTotales: minutosACentesimas(j.minutosTotales),
+      centesimasNocturnas: minutosACentesimas(j.minutosNocturnos),
+      centesimasFeriado: minutosACentesimas(j.minutosFeriado),
+      centesimasAdicionales: minutosACentesimas(j.minutosAdicionales),
+      esFeriado: fer.esFeriado,
+      nombreFeriado: fer.nombre,
+      observacion: j.observacion
+    };
+  });
 
   for (const j of trabajadas) {
     minutosTotales += j.minutosTotales;
@@ -141,7 +186,8 @@ export async function agregarJornadasDePeriodo(
     centesimasAdicionales100,
     tieneInasistenciaOIncumplidaMes: Boolean(inasistencia),
     motivoPerdidaPresentismo,
-    anexoExtrasGerentes
+    anexoExtrasGerentes,
+    jornadasDetalle
   };
 }
 
@@ -199,7 +245,12 @@ async function calcularEnVivoParaUsuario(
     baseRemunerativaQ1ParaPresentismo
   });
 
-  return { calculo, escala, anexoExtrasGerentes: agg.anexoExtrasGerentes };
+  return {
+    calculo,
+    escala,
+    anexoExtrasGerentes: agg.anexoExtrasGerentes,
+    jornadasDetalle: agg.jornadasDetalle
+  };
 }
 
 /**
@@ -213,7 +264,7 @@ export async function simularLiquidacion(
     throw new ApiError(422, 'VALIDACION', 'Período inválido. Usá el formato AAAA-MM.');
   }
   const db = obtenerDb();
-  const { calculo, anexoExtrasGerentes } = await calcularEnVivoParaUsuario(
+  const { calculo, anexoExtrasGerentes, jornadasDetalle } = await calcularEnVivoParaUsuario(
     db,
     usuario.id,
     params.periodo,
@@ -232,13 +283,14 @@ export async function simularLiquidacion(
     cerradaAt: null,
     anuladaAt: null,
     createdAt: null,
-    anexoExtrasGerentes
+    anexoExtrasGerentes,
+    jornadasDetalle
   };
 }
 
 /**
  * Implementa RF-L3 y Regla 6.1.6: obtiene el detalle completo de una liquidación propia.
- * Si está en borrador se recalcula en vivo; si está cerrada devuelve su snapshot inmutable.
+ * Si está en borrador se recalcula en vivo; si está cerrada devuelve su snapshot inmutable + todas sus jornadas.
  */
 export async function obtenerLiquidacionPorId(
   usuario: UsuarioSesion,
@@ -257,11 +309,19 @@ export async function obtenerLiquidacionPorId(
 
   let calculo: ResultadoLiquidacion;
   let anexoExtrasGerentes: DetalleExtraGerente[] = [];
+  let jornadasDetalle: JornadaResumenRecibo[] = [];
 
   if ((liq.estado === 'cerrada' || liq.estado === 'anulada') && liq.snapshot) {
-    calculo = JSON.parse(liq.snapshot) as ResultadoLiquidacion;
+    const parsed = JSON.parse(liq.snapshot) as ResultadoLiquidacion & {
+      jornadasDetalleSnapshot?: JornadaResumenRecibo[];
+    };
+    calculo = parsed;
     const agg = await agregarJornadasDePeriodo(db, usuario.id, liq.periodo, liq.tipo);
     anexoExtrasGerentes = agg.anexoExtrasGerentes;
+    jornadasDetalle =
+      parsed.jornadasDetalleSnapshot && parsed.jornadasDetalleSnapshot.length > 0
+        ? parsed.jornadasDetalleSnapshot
+        : agg.jornadasDetalle;
   } else {
     const vivo = await calcularEnVivoParaUsuario(
       db,
@@ -272,6 +332,7 @@ export async function obtenerLiquidacionPorId(
     );
     calculo = vivo.calculo;
     anexoExtrasGerentes = vivo.anexoExtrasGerentes;
+    jornadasDetalle = vivo.jornadasDetalle;
   }
 
   const diferenciaOficial =
@@ -288,7 +349,8 @@ export async function obtenerLiquidacionPorId(
     cerradaAt: liq.cerradaAt,
     anuladaAt: liq.anuladaAt,
     createdAt: liq.createdAt,
-    anexoExtrasGerentes
+    anexoExtrasGerentes,
+    jornadasDetalle
   };
 }
 
@@ -532,7 +594,7 @@ export async function cerrarLiquidacion(
       throw new ApiError(409, 'LIQUIDACION_ANULADA', 'No se puede cerrar una liquidación anulada.');
     }
 
-    const { calculo, escala } = await calcularEnVivoParaUsuario(
+    const { calculo, escala, jornadasDetalle } = await calcularEnVivoParaUsuario(
       tx,
       usuario.id,
       actual.periodo,
@@ -545,7 +607,7 @@ export async function cerrarLiquidacion(
       .set({
         estado: 'cerrada',
         versionEscalaId: escala.id,
-        snapshot: JSON.stringify(calculo),
+        snapshot: JSON.stringify({ ...calculo, jornadasDetalleSnapshot: jornadasDetalle }),
         totalRemunerativo: calculo.totales.remunerativo,
         totalNoRemunerativo: calculo.totales.noRemunerativo,
         totalRetenciones: calculo.totales.retenciones,

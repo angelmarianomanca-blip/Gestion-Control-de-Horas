@@ -150,108 +150,45 @@ export function LiquidacionesCliente({
           }
         />
       ) : (
-        <>
-          {/* Tabla escritorio */}
-          <Card className="hidden overflow-x-auto p-0 md:block">
-            <table className="w-full border-collapse text-left text-[13px]">
-              <thead>
-                <tr className="border-b border-[var(--border-hairline)] bg-[var(--bg-deep)] text-[9.5px] uppercase tracking-[0.18em] text-[var(--ink-secondary)]">
-                  <th className="px-4 py-3">Período</th>
-                  <th className="px-4 py-3">Estado</th>
-                  <th className="px-4 py-3 text-right">Horas</th>
-                  <th className="px-4 py-3 text-right">Bruto</th>
-                  <th className="px-4 py-3 text-right">Neto Est.</th>
-                  <th className="px-4 py-3 text-right">Diferencia</th>
-                  <th className="px-4 py-3 text-right">Acciones</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[var(--border-hairline)]">
-                {filtrados.map((l) => (
-                  <tr key={l.id} className="hover:bg-[var(--bg-elevated)]/65">
-                    <td className="px-4 py-3.5">
-                      <div className="font-medium">{formatearPeriodo(l.periodo, l.tipo)}</div>
-                      <div className="text-[11px] text-[var(--ink-muted)]">{l.escalaNombre}</div>
-                    </td>
-                    <td className="px-4 py-3.5">
-                      <InsigniaEstado estado={l.estado} />
-                    </td>
-                    <td className="font-mono-num px-4 py-3.5 text-right">
-                      {formatearHoras(l.centesimasTotales)}
-                    </td>
-                    <td className="font-mono-num px-4 py-3.5 text-right text-[var(--ink-secondary)]">
-                      {formatearPesos(l.bruto)}
-                    </td>
-                    <td className="font-mono-num px-4 py-3.5 text-right font-semibold text-[var(--amber-glow)]">
-                      {formatearPesos(l.neto)}
-                    </td>
-                    <td className="font-mono-num px-4 py-3.5 text-right">
-                      {l.diferenciaOficial !== null ? (
-                        <Badge variant={l.diferenciaOficial === 0 ? 'emerald' : 'amber'}>
-                          {formatearPesos(l.diferenciaOficial)}
-                        </Badge>
-                      ) : (
-                        <span className="text-xs text-[var(--ink-muted)]">Sin conciliar</span>
-                      )}
-                    </td>
-                    <td className="px-4 py-3.5 text-right">
-                      <div className="inline-flex items-center gap-1.5">
-                        <Button asChild size="sm" variant="default">
-                          <Link href={`/liquidaciones/${l.id}`}>
-                            <Eye className="h-3.5 w-3.5" /> Abrir
-                          </Link>
-                        </Button>
-                        <Button asChild size="icon" variant="ghost" title="Descargar PDF">
-                          <a href={`/api/liquidaciones/${l.id}/pdf`} download>
-                            <Download className="h-3.5 w-3.5" />
-                          </a>
-                        </Button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </Card>
+        <Card className="divide-y divide-[var(--border-hairline)] overflow-hidden p-0">
+          {filtrados.map((l) => (
+            <div
+              key={l.id}
+              className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3 text-xs transition-colors hover:bg-[var(--bg-elevated)]/60"
+            >
+              <div className="flex flex-wrap items-center gap-2.5">
+                <span className="font-semibold text-[var(--ink-primary)]">
+                  {formatearPeriodo(l.periodo, l.tipo)}
+                </span>
+                <InsigniaEstado estado={l.estado} />
+                <span className="font-mono-num text-[var(--ink-secondary)]">
+                  {formatearHoras(l.centesimasTotales)}
+                </span>
+                {l.diferenciaOficial !== null && (
+                  <Badge variant={l.diferenciaOficial === 0 ? 'emerald' : 'amber'}>
+                    Dif {formatearPesos(l.diferenciaOficial)}
+                  </Badge>
+                )}
+              </div>
 
-          {/* Tarjetas móvil */}
-          <div className="space-y-3 md:hidden">
-            {filtrados.map((l) => (
-              <Card key={l.id} className="space-y-3 p-4">
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <p className="font-medium">{formatearPeriodo(l.periodo, l.tipo)}</p>
-                    <p className="text-xs text-[var(--ink-muted)]">{l.escalaNombre}</p>
-                  </div>
-                  <InsigniaEstado estado={l.estado} />
-                </div>
-                <div className="flex items-end justify-between border-t border-[var(--border-hairline)] pt-2.5">
-                  <div>
-                    <span className="micro-label block">Horas</span>
-                    <span className="font-mono-num text-sm">
-                      {formatearHoras(l.centesimasTotales)}
-                    </span>
-                  </div>
-                  <div className="text-right">
-                    <span className="micro-label block text-[var(--amber-glow)]">Neto Est.</span>
-                    <span className="font-mono-num text-lg font-semibold text-[var(--amber-glow)]">
-                      {formatearPesos(l.neto)}
-                    </span>
-                  </div>
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <Button asChild size="sm" variant="primary">
-                    <Link href={`/liquidaciones/${l.id}`}>Abrir recibo</Link>
-                  </Button>
-                  <Button asChild size="sm" variant="ghost">
-                    <a href={`/api/liquidaciones/${l.id}/pdf`} download>
-                      <Download className="h-3.5 w-3.5" /> PDF
-                    </a>
-                  </Button>
-                </div>
-              </Card>
-            ))}
-          </div>
-        </>
+              <div className="flex items-center gap-3">
+                <span className="font-mono-num text-sm font-semibold text-[var(--amber-glow)]">
+                  {formatearPesos(l.neto)}
+                </span>
+                <Button asChild size="sm" variant="default">
+                  <Link href={`/liquidaciones/${l.id}`}>
+                    <Eye className="h-3.5 w-3.5" /> Abrir
+                  </Link>
+                </Button>
+                <Button asChild size="icon" variant="ghost" title="Descargar PDF">
+                  <a href={`/api/liquidaciones/${l.id}/pdf`} download>
+                    <Download className="h-3.5 w-3.5" />
+                  </a>
+                </Button>
+              </div>
+            </div>
+          ))}
+        </Card>
       )}
 
       <Dialog open={modalOpen} onOpenChange={setModalOpen}>

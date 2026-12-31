@@ -21,7 +21,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input, SelectNative } from '@/components/ui/input';
-import { ItemAnimado, ListaEscalonada, PaginaAnimada } from '@/components/ui/motion';
+import { PaginaAnimada } from '@/components/ui/motion';
 import { EncabezadoPagina } from '@/components/compartidos/EncabezadoPagina';
 import { DialogoConfirmacion, EstadoVacio } from '@/components/compartidos/Estados';
 import { ModalJornada } from './ModalJornada';
@@ -178,46 +178,40 @@ export function JornadasCliente({
         }
       />
 
-      {/* Resumen compacto del mes */}
-      <ListaEscalonada className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
-        <ItemAnimado>
-          <Card className="p-4">
-            <span className="micro-label">Turnos trabajados</span>
-            <p className="font-mono-num mt-1 text-2xl font-medium">{resumen.jornadasTrabajadas}</p>
-          </Card>
-        </ItemAnimado>
-        <ItemAnimado>
-          <Card className="p-4">
-            <span className="micro-label">Horas totales</span>
-            <p className="font-mono-num mt-1 text-2xl font-medium">
+      {/* Resumen en una sola línea horizontal compacta */}
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-[var(--bg-surface)] px-5 py-3.5 shadow-[var(--shadow-soft)] ring-1 ring-[var(--border-hairline)]">
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs">
+          <div>
+            <span className="text-[var(--ink-muted)]">Turnos: </span>
+            <strong className="font-mono-num text-sm">{resumen.jornadasTrabajadas}</strong>
+          </div>
+          <div>
+            <span className="text-[var(--ink-muted)]">Total: </span>
+            <strong className="font-mono-num text-sm">
               {formatearHoras(resumen.centesimasTotales)}
-            </p>
-          </Card>
-        </ItemAnimado>
-        <ItemAnimado>
-          <Card className="p-4">
-            <span className="micro-label">Noct. / Fer. / Extras</span>
-            <p className="font-mono-num mt-1 text-sm text-[var(--ink-secondary)]">
-              {formatearMinutos(resumen.minutosNocturnos)} ·{' '}
-              <span className="text-[var(--amber-glow)]">
-                {formatearMinutos(resumen.minutosFeriado)}
-              </span>{' '}
-              ·{' '}
-              <span className="text-[var(--accent-emerald)]">
-                {formatearMinutos(resumen.minutosAdicionales)}
-              </span>
-            </p>
-          </Card>
-        </ItemAnimado>
-        <ItemAnimado>
-          <Card className="p-4">
-            <span className="micro-label text-[var(--amber-glow)]">Estimado mes</span>
-            <p className="font-mono-num mt-1 text-2xl font-medium text-[var(--amber-glow)]">
-              {formatearPesos(resumen.importeEstimadoTotal)}
-            </p>
-          </Card>
-        </ItemAnimado>
-      </ListaEscalonada>
+            </strong>
+          </div>
+          <div className="text-[var(--ink-secondary)]">
+            Noct: <span className="font-mono-num">{formatearMinutos(resumen.minutosNocturnos)}</span> ·{' '}
+            Fer:{' '}
+            <span className="font-mono-num text-[var(--amber-glow)]">
+              {formatearMinutos(resumen.minutosFeriado)}
+            </span>{' '}
+            · Ext:{' '}
+            <span className="font-mono-num text-[var(--accent-emerald)]">
+              {formatearMinutos(resumen.minutosAdicionales)}
+            </span>
+          </div>
+        </div>
+        <div className="text-right">
+          <span className="text-[11px] uppercase tracking-[0.14em] text-[var(--ink-muted)]">
+            Estimado:{' '}
+          </span>
+          <span className="font-mono-num text-base font-semibold text-[var(--amber-glow)]">
+            {formatearPesos(resumen.importeEstimadoTotal)}
+          </span>
+        </div>
+      </div>
 
       {/* Filtros */}
       <Card className="flex flex-wrap items-center gap-3 p-4">
@@ -277,222 +271,85 @@ export function JornadasCliente({
           }
         />
       ) : (
-        <>
-          <Card className="hidden overflow-x-auto p-0 md:block">
-            <table className="w-full border-collapse text-left text-[13px]">
-              <thead>
-                <tr className="border-b border-[var(--border-hairline)] bg-[var(--bg-deep)] text-[9.5px] uppercase tracking-[0.16em] text-[var(--ink-secondary)]">
-                  <th className="px-4 py-3">Fecha</th>
-                  <th className="px-4 py-3">Planilla / Real</th>
-                  <th className="px-4 py-3">Extras y Gerente</th>
-                  <th className="px-4 py-3 text-right">Horas</th>
-                  <th className="px-4 py-3 text-right">Est. Día</th>
-                  <th className="px-4 py-3 text-right">Acciones</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[var(--border-hairline)]">
-                {filtradas.map((j) => {
-                  const extMin = j.extrasAntesMin + j.extrasDespuesMin;
-                  return (
-                    <tr
-                      key={j.id}
-                      className="transition-colors hover:bg-[var(--bg-elevated)]/65"
-                    >
-                      <td className="px-4 py-3.5">
-                        <div className="font-mono-num font-medium">{formatearFecha(j.fecha)}</div>
-                        <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] capitalize text-[var(--ink-secondary)]">
-                          <span>{j.diaSemana}</span>
-                          {j.esFeriado && (
-                            <Badge variant="amber">★ {j.nombreFeriado || 'Feriado'}</Badge>
-                          )}
-                          {j.origen === 'pdf_ia' && <Badge variant="indigo">Archivo</Badge>}
-                        </div>
-                      </td>
-
-                      <td className="px-4 py-3.5">
-                        {j.tipo === 'trabajada' ? (
-                          <div>
-                            <div className="font-mono-num font-medium text-[var(--ink-primary)]">
-                              {j.inicio} – {j.fin}
-                              {j.cruzaMedianoche && (
-                                <span className="ml-1 text-[11px] text-[var(--accent-indigo)]">
-                                  (+1d)
-                                </span>
-                              )}
-                            </div>
-                            {j.programadoInicio &&
-                              j.programadoFin &&
-                              (j.programadoInicio !== j.inicio || j.programadoFin !== j.fin) && (
-                                <div className="font-mono-num text-[11px] text-[var(--ink-muted)]">
-                                  Planilla: {j.programadoInicio}–{j.programadoFin}
-                                </div>
-                              )}
-                          </div>
-                        ) : (
-                          <Badge variant={j.tipo === 'franco' ? 'default' : 'danger'}>
-                            {ETIQUETA_TIPO[j.tipo]}
-                          </Badge>
-                        )}
-                      </td>
-
-                      <td className="px-4 py-3.5">
-                        {extMin > 0 || j.gerenteAutoriza ? (
-                          <div className="space-y-1">
-                            {extMin > 0 && (
-                              <Badge variant="amber">+{formatearMinutos(extMin)}</Badge>
-                            )}
-                            {j.gerenteAutoriza && (
-                              <div className="flex items-center gap-1 text-xs text-[var(--ink-primary)]">
-                                <UserCheck className="h-3.5 w-3.5 text-[var(--amber-glow)]" />
-                                {j.gerenteAutoriza}
-                              </div>
-                            )}
-                          </div>
-                        ) : (
-                          <span className="text-xs text-[var(--ink-muted)]">—</span>
-                        )}
-                      </td>
-
-                      <td className="px-4 py-3.5 text-right font-mono-num">
-                        <div className="font-medium">{formatearHoras(j.centesimasTotales)}</div>
-                        <div className="text-[11px] text-[var(--ink-secondary)]">
-                          {j.centesimasNocturnas > 0 && (
-                            <span className="text-[var(--accent-indigo)]">
-                              N:{formatearHoras(j.centesimasNocturnas)}{' '}
-                            </span>
-                          )}
-                          {j.centesimasFeriado > 0 && (
-                            <span className="text-[var(--amber-glow)]">
-                              F:{formatearHoras(j.centesimasFeriado)}{' '}
-                            </span>
-                          )}
-                          {j.centesimasAdicionales > 0 && (
-                            <span className="text-[var(--accent-emerald)]">
-                              E:{formatearHoras(j.centesimasAdicionales)}
-                            </span>
-                          )}
-                        </div>
-                      </td>
-
-                      <td className="px-4 py-3.5 text-right font-mono-num font-semibold text-[var(--amber-glow)]">
-                        {formatearPesos(j.importeEstimado)}
-                      </td>
-
-                      <td className="px-4 py-3.5 text-right">
-                        {j.periodoCerrado ? (
-                          <Badge variant="emerald">
-                            <Lock className="h-3 w-3" /> Cerrado
-                          </Badge>
-                        ) : (
-                          <div className="inline-flex items-center gap-1.5">
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              onClick={() => {
-                                setEditarItem(j);
-                                setModalOpen(true);
-                              }}
-                            >
-                              <Edit3 className="h-3.5 w-3.5" />
-                              Extras
-                            </Button>
-                            <Button
-                              size="icon"
-                              variant="danger"
-                              aria-label="Eliminar jornada"
-                              onClick={() => setEliminarItem(j)}
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </Button>
-                          </div>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </Card>
-
-          {/* Tarjetas móvil */}
-          <div className="space-y-3 md:hidden">
-            {filtradas.map((j) => {
-              const extMin = j.extrasAntesMin + j.extrasDespuesMin;
-              return (
-                <Card key={j.id} className="p-4">
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <div className="font-mono-num text-sm font-semibold">
-                        {formatearFecha(j.fecha)}{' '}
-                        <span className="font-sans text-xs font-normal capitalize text-[var(--ink-secondary)]">
-                          ({j.diaSemana})
-                        </span>
-                      </div>
-                      <div className="mt-1 flex flex-wrap gap-1.5">
-                        <Badge variant={j.tipo === 'trabajada' ? 'teal' : 'default'}>
-                          {ETIQUETA_TIPO[j.tipo]}
-                        </Badge>
-                        {j.esFeriado && <Badge variant="amber">★ Feriado</Badge>}
-                        {j.periodoCerrado && <Badge variant="emerald">Cerrado</Badge>}
-                      </div>
-                    </div>
-                    <span className="font-mono-num text-base font-semibold text-[var(--amber-glow)]">
-                      {formatearPesos(j.importeEstimado)}
+        <Card className="divide-y divide-[var(--border-hairline)] overflow-hidden p-0">
+          {filtradas.map((j) => {
+            const extMin = j.extrasAntesMin + j.extrasDespuesMin;
+            return (
+              <div
+                key={j.id}
+                className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3 text-xs transition-colors hover:bg-[var(--bg-elevated)]/60"
+              >
+                {/* Izquierda: Fecha + Horario lado a lado */}
+                <div className="flex flex-wrap items-center gap-3">
+                  <span className="font-mono-num w-[98px] font-semibold text-[var(--ink-primary)]">
+                    {formatearFecha(j.fecha).slice(0, 5)}{' '}
+                    <span className="font-sans font-normal capitalize text-[var(--ink-muted)]">
+                      {j.diaSemana.slice(0, 3)}
                     </span>
-                  </div>
+                  </span>
 
-                  {j.tipo === 'trabajada' && (
-                    <div className="mt-3 flex items-center justify-between border-t border-[var(--border-hairline)] pt-2.5 text-xs">
-                      <span className="font-mono-num flex items-center gap-1.5">
-                        <Clock className="h-3.5 w-3.5 text-[var(--amber-glow)]" />
-                        {j.inicio} – {j.fin}
-                      </span>
-                      <span className="font-mono-num text-[var(--ink-secondary)]">
-                        {formatearHoras(j.centesimasTotales)}
-                      </span>
-                    </div>
+                  {j.tipo === 'trabajada' ? (
+                    <span className="font-mono-num flex items-center gap-1.5 font-medium text-[var(--ink-primary)]">
+                      <Clock className="h-3.5 w-3.5 text-[var(--amber-glow)]" />
+                      {j.inicio}–{j.fin}
+                    </span>
+                  ) : (
+                    <Badge variant={j.tipo === 'franco' ? 'default' : 'danger'}>
+                      {ETIQUETA_TIPO[j.tipo]}
+                    </Badge>
                   )}
+
+                  {j.esFeriado && <Badge variant="amber">★ Feriado</Badge>}
 
                   {(extMin > 0 || j.gerenteAutoriza) && (
-                    <div className="mt-2.5 rounded-xl bg-[var(--amber-soft)] px-3 py-2 text-xs">
-                      <span className="font-medium text-[var(--amber-glow)]">
-                        +{formatearMinutos(extMin)} extra
-                      </span>
-                      {j.gerenteAutoriza && (
-                        <span className="text-[var(--ink-primary)]">
-                          {' '}
-                          · Gerente: {j.gerenteAutoriza}
-                        </span>
-                      )}
-                    </div>
+                    <span className="inline-flex items-center gap-1 rounded-full bg-[var(--amber-soft)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--amber-glow)]">
+                      <UserCheck className="h-3 w-3" />
+                      {extMin > 0 ? `+${formatearMinutos(extMin)}` : 'Extra'}
+                      {j.gerenteAutoriza ? ` · ${j.gerenteAutoriza}` : ''}
+                    </span>
                   )}
+                </div>
 
-                  {!j.periodoCerrado && (
-                    <div className="mt-3 grid grid-cols-2 gap-2 border-t border-[var(--border-hairline)] pt-3">
+                {/* Derecha: Horas + $ + Acciones en una sola línea */}
+                <div className="flex items-center gap-3">
+                  <span className="font-mono-num text-[var(--ink-secondary)]">
+                    {j.tipo === 'trabajada' ? formatearHoras(j.centesimasTotales) : '—'}
+                  </span>
+                  <span className="font-mono-num min-w-[82px] text-right font-semibold text-[var(--amber-glow)]">
+                    {formatearPesos(j.importeEstimado)}
+                  </span>
+                  {j.periodoCerrado ? (
+                    <Badge variant="emerald">
+                      <Lock className="h-3 w-3" /> Cerrado
+                    </Badge>
+                  ) : (
+                    <div className="flex items-center gap-1">
                       <Button
                         size="sm"
-                        variant="default"
+                        variant="ghost"
                         onClick={() => {
                           setEditarItem(j);
                           setModalOpen(true);
                         }}
                       >
-                        <Edit3 className="h-3.5 w-3.5" /> Editar / Extras
+                        <Edit3 className="h-3.5 w-3.5" />
+                        <span className="hidden sm:inline">Extras</span>
                       </Button>
                       <Button
-                        size="sm"
+                        size="icon"
                         variant="danger"
+                        aria-label="Eliminar jornada"
                         onClick={() => setEliminarItem(j)}
                       >
-                        <Trash2 className="h-3.5 w-3.5" /> Eliminar
+                        <Trash2 className="h-3.5 w-3.5" />
                       </Button>
                     </div>
                   )}
-                </Card>
-              );
-            })}
-          </div>
-        </>
+                </div>
+              </div>
+            );
+          })}
+        </Card>
       )}
 
       <ModalJornada

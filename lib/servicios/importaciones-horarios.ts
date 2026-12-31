@@ -126,6 +126,23 @@ export interface ResumenBorradorHorarios {
 export async function listarBorradoresHorarios(
   usuario: UsuarioSesion
 ): Promise<ResumenBorradorHorarios[]> {
+  return listarImportacionesHorariosPorEstado(usuario, 'borrador', 20);
+}
+
+/**
+ * Lista el historial de quincenas ya confirmadas del usuario para controlarlas cuando quiera.
+ */
+export async function listarHistorialHorarios(
+  usuario: UsuarioSesion
+): Promise<ResumenBorradorHorarios[]> {
+  return listarImportacionesHorariosPorEstado(usuario, 'confirmada', 10);
+}
+
+async function listarImportacionesHorariosPorEstado(
+  usuario: UsuarioSesion,
+  estado: 'borrador' | 'confirmada',
+  limite: number
+): Promise<ResumenBorradorHorarios[]> {
   const db = obtenerDb();
   const rows = await db
     .select()
@@ -134,10 +151,11 @@ export async function listarBorradoresHorarios(
       and(
         eq(importaciones.usuarioId, usuario.id),
         eq(importaciones.tipo, 'horarios'),
-        eq(importaciones.estado, 'borrador')
+        eq(importaciones.estado, estado)
       )
     )
-    .orderBy(desc(importaciones.id));
+    .orderBy(desc(importaciones.id))
+    .limit(limite);
 
   return rows.map((r) => {
     const prop = JSON.parse(r.propuesta) as PropuestaHorarios;

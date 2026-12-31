@@ -17,6 +17,7 @@ import {
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input, SelectNative } from '@/components/ui/input';
+import { Tarjeta3D } from '@/components/ui/motion';
 import { ModalInstalarApp } from '@/components/compartidos/ModalInstalarApp';
 import { usePwaInstall } from '@/components/compartidos/usePwaInstall';
 import { CATEGORIAS_MCDONALDS } from '@/lib/dominio/motor-liquidacion';
@@ -251,18 +252,24 @@ export function LoginEditorial() {
             </Button>
           </div>
 
-          {/* 3 beneficios prácticos y claros */}
-          <div className="mt-12 grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <div className="rounded-2xl bg-black/30 p-4 backdrop-blur-md ring-1 ring-white/10">
+          {/* 3 beneficios prácticos con efecto 3D sutil */}
+          <div className="mt-10 grid grid-cols-1 gap-3.5 sm:grid-cols-3">
+            <Tarjeta3D
+              intensidad={6}
+              className="bg-black/35 p-4 text-white shadow-xl backdrop-blur-md ring-white/12"
+            >
               <CalendarClock className="mb-2 h-5 w-5 text-[#e0b063]" />
               <p className="text-xs font-semibold uppercase tracking-[0.14em] text-white">
                 Horarios Semanales
               </p>
               <p className="mt-1 text-[12px] text-[#cfdadb]">
-                Subí la foto o PDF de cada semana y acumula tu quincena en un solo borrador.
+                Subí la foto o PDF de cada semana y acumulá tu quincena en un solo borrador.
               </p>
-            </div>
-            <div className="rounded-2xl bg-black/30 p-4 backdrop-blur-md ring-1 ring-white/10">
+            </Tarjeta3D>
+            <Tarjeta3D
+              intensidad={6}
+              className="bg-black/35 p-4 text-white shadow-xl backdrop-blur-md ring-white/12"
+            >
               <UserCheck className="mb-2 h-5 w-5 text-[#e0b063]" />
               <p className="text-xs font-semibold uppercase tracking-[0.14em] text-white">
                 Extras y Gerentes
@@ -270,16 +277,19 @@ export function LoginEditorial() {
               <p className="mt-1 text-[12px] text-[#cfdadb]">
                 Anotá si entraste antes o te quedaste después y quién te lo pidió.
               </p>
-            </div>
-            <div className="rounded-2xl bg-black/30 p-4 backdrop-blur-md ring-1 ring-white/10">
+            </Tarjeta3D>
+            <Tarjeta3D
+              intensidad={6}
+              className="bg-black/35 p-4 text-white shadow-xl backdrop-blur-md ring-white/12"
+            >
               <FileSpreadsheet className="mb-2 h-5 w-5 text-[#e0b063]" />
               <p className="text-xs font-semibold uppercase tracking-[0.14em] text-white">
-                Pre-Recibo Quincenal
+                Recibo + Historial
               </p>
               <p className="mt-1 text-[12px] text-[#cfdadb]">
-                Descargá tu resumen quincenal en PDF y controlá tu liquidación.
+                Emití tu recibo quincenal conservando todas las horas cargadas para controlar.
               </p>
-            </div>
+            </Tarjeta3D>
           </div>
         </div>
       </section>

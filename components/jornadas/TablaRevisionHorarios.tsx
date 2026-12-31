@@ -11,6 +11,7 @@ import {
   Loader2,
   Lock,
   Plus,
+  Receipt,
   Save,
   Trash2,
   XCircle
@@ -141,34 +142,22 @@ export function TablaRevisionHorarios({
       if (!t.esFranco) {
         const eNorm = normalizarHora24Input(t.entrada ?? '');
         if (!eNorm.ok) {
-          return {
-            ok: false as const,
-            error: `Día ${diaTexto} (Entrada): ${eNorm.error}`
-          };
+          return { ok: false as const, error: `Día ${diaTexto} (Entrada): ${eNorm.error}` };
         }
         const sNorm = normalizarHora24Input(t.salida ?? '');
         if (!sNorm.ok) {
-          return {
-            ok: false as const,
-            error: `Día ${diaTexto} (Salida): ${sNorm.error}`
-          };
+          return { ok: false as const, error: `Día ${diaTexto} (Salida): ${sNorm.error}` };
         }
         entrada = eNorm.hora;
         salida = sNorm.hora;
 
         const pA = parsearDuracionExtra(t.extrasAntesStr);
         if (!pA.ok) {
-          return {
-            ok: false as const,
-            error: `Día ${diaTexto} (Entré antes): ${pA.error}`
-          };
+          return { ok: false as const, error: `Día ${diaTexto} (Entré antes): ${pA.error}` };
         }
         const pD = parsearDuracionExtra(t.extrasDespuesStr);
         if (!pD.ok) {
-          return {
-            ok: false as const,
-            error: `Día ${diaTexto} (Me quedé después): ${pD.error}`
-          };
+          return { ok: false as const, error: `Día ${diaTexto} (Me quedé desp.): ${pD.error}` };
         }
         extA = pA.minutos;
         extD = pD.minutos;
@@ -224,7 +213,6 @@ export function TablaRevisionHorarios({
   };
 
   const sumarOtraSemana = async (file: File) => {
-    // Guardar cambios locales antes de sumar la nueva semana
     const ok = await guardarCambios(true);
     if (!ok) return;
 
@@ -259,7 +247,7 @@ export function TablaRevisionHorarios({
     }
   };
 
-  const confirmar = async () => {
+  const confirmar = async (emitirRecibo: boolean) => {
     setConfirmando(true);
     try {
       const ok = await guardarCambios(true);
@@ -268,7 +256,7 @@ export function TablaRevisionHorarios({
       const res = await fetch(`/api/importaciones/${importacion.id}/confirmar`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ politicaConflicto: politica })
+        body: JSON.stringify({ politicaConflicto: politica, emitirRecibo })
       });
       const json = await res.json().catch(() => null);
       if (!res.ok) {
@@ -276,10 +264,17 @@ export function TablaRevisionHorarios({
         return;
       }
       const d = json?.data ?? json;
-      toast.success(
-        `Jornadas confirmadas (${d.creadas} cargadas${d.omitidas ? `, ${d.omitidas} omitidas` : ''}). Ya podés emitir tu recibo quincenal.`
-      );
-      router.push('/liquidaciones');
+      if (emitirRecibo && d.liquidacionId) {
+        toast.success(
+          `Recibo emitido y ${d.creadas} jornadas guardadas para tu control.`
+        );
+        router.push(`/liquidaciones/${d.liquidacionId}`);
+      } else {
+        toast.success(
+          `Jornadas guardadas (${d.creadas} cargadas${d.omitidas ? `, ${d.omitidas} omitidas` : ''}).`
+        );
+        router.push('/jornadas');
+      }
       router.refresh();
     } finally {
       setConfirmando(false);
@@ -298,7 +293,7 @@ export function TablaRevisionHorarios({
         return;
       }
       toast.success('Borrador descartado.');
-      router.push('/jornadas');
+      router.push('/jornadas/importar');
       router.refresh();
     } finally {
       setDescartando(false);
@@ -307,13 +302,14 @@ export function TablaRevisionHorarios({
 
   const hayConflictos = turnos.some((t) => t.conflicto);
   const hayCerrados = turnos.some((t) => t.periodoCerrado);
+  const totalEstimado = turnos.reduce((s, t) => s + (t.esFranco ? 0 : t.importeEstimado), 0);
 
   return (
-    <PaginaAnimada className="space-y-5">
+    <PaginaAnimada className="space-y-4">
       <EncabezadoPagina
-        kicker={`Borrador de quincena #${importacion.id} · Paso previo al recibo`}
+        kicker={`Borrador de quincena #${importacion.id} · ${turnos.length} días`}
         titulo={importacion.propuesta.nombreDetectado || 'Revisión de Horarios'}
-        descripcion={`Archivos acumulados: ${archivos.join(' · ')}. Podés seguir sumando semanas (PDF o fotos), anotar horas extras (ej. 1:30 o 45) y el gerente antes de confirmar.`}
+        descripcion={`Archivos: ${archivos.join(' · ')} · Al emitir el recibo, todas estas horas quedan guardadas en tu recibo y en Jornadas para controlarlas siempre.`}
         acciones={
           <>
             <InsigniaEstado estado={importacion.estado} />
@@ -331,22 +327,23 @@ export function TablaRevisionHorarios({
                 />
                 <Button
                   variant="amber"
+                  size="sm"
                   disabled={sumandoSemana}
                   onClick={() => fileAddRef.current?.click()}
                 >
                   {sumandoSemana ? (
                     <>
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" /> Sumando semana...
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" /> Sumando...
                     </>
                   ) : (
                     <>
-                      <FilePlus2 className="h-3.5 w-3.5" /> + Sumar otra semana (PDF / Foto)
+                      <FilePlus2 className="h-3.5 w-3.5" /> + Sumar semana (PDF/Foto)
                     </>
                   )}
                 </Button>
               </>
             )}
-            <Button asChild variant="banner">
+            <Button asChild variant="banner" size="sm">
               <Link href="/jornadas/importar">
                 <ArrowLeft className="h-3.5 w-3.5" /> Borradores
               </Link>
@@ -356,245 +353,111 @@ export function TablaRevisionHorarios({
       />
 
       {hayCerrados && (
-        <Card className="flex items-start gap-3 bg-[var(--danger)]/12 p-4 text-sm text-[var(--accent-danger)]">
-          <Lock className="mt-0.5 h-4 w-4 shrink-0" />
-          <p>
-            Algunas fechas pertenecen a una liquidación cerrada. Quitalas de la tabla antes de confirmar.
-          </p>
-        </Card>
+        <div className="flex items-center gap-2.5 rounded-xl bg-[var(--danger)]/12 px-4 py-3 text-xs text-[var(--accent-danger)]">
+          <Lock className="h-4 w-4 shrink-0" />
+          Algunas fechas pertenecen a un recibo cerrado. Quitalas antes de confirmar.
+        </div>
       )}
 
-      {importacion.propuesta.advertencias.length > 0 && (
-        <Card className="bg-[var(--amber-soft)] p-4 ring-1 ring-[var(--border-amber)]">
-          <span className="micro-label text-[var(--amber-glow)]">Observaciones del archivo</span>
-          <ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-[var(--ink-primary)]">
-            {importacion.propuesta.advertencias.map((a, i) => (
-              <li key={i}>{a}</li>
-            ))}
-          </ul>
-        </Card>
-      )}
-
-      {/* Barra de controles */}
-      <Card className="flex flex-wrap items-center justify-between gap-3 p-4">
-        <div className="flex flex-wrap items-center gap-3">
-          <span className="micro-label">Si ya existe jornada en esa fecha:</span>
+      {/* Barra compacta superior */}
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-[var(--bg-surface)] px-4 py-3 shadow-[var(--shadow-soft)] ring-1 ring-[var(--border-hairline)]">
+        <div className="flex flex-wrap items-center gap-2.5 text-xs">
+          <span className="text-[var(--ink-secondary)]">Si ya existe la fecha:</span>
           <SelectNative
-            className="w-auto min-w-[210px]"
+            className="min-h-[34px] w-auto py-1 text-xs"
             disabled={!esBorrador}
             value={politica}
             onChange={(e) => setPolitica(e.target.value as 'omitir' | 'reemplazar')}
           >
-            <option value="omitir">Omitir fechas existentes</option>
-            <option value="reemplazar">Reemplazar con este borrador</option>
+            <option value="omitir">Omitir existentes</option>
+            <option value="reemplazar">Reemplazar existentes</option>
           </SelectNative>
           {hayConflictos && (
             <Badge variant="amber">
-              <AlertTriangle className="h-3 w-3" /> Hay fechas ya cargadas
+              <AlertTriangle className="h-3 w-3" /> Fechas ya cargadas
             </Badge>
           )}
+          <span className="font-mono-num ml-1 font-semibold text-[var(--amber-glow)]">
+            Est. acumulado: {formatearPesos(totalEstimado)}
+          </span>
         </div>
 
         {esBorrador && (
-          <div className="flex flex-wrap gap-2">
+          <div className="flex items-center gap-2">
             <Button size="sm" variant="ghost" onClick={agregarFila}>
               <Plus className="h-3.5 w-3.5" /> Agregar día
             </Button>
             <Button size="sm" variant="default" disabled={guardando} onClick={() => guardarCambios()}>
-              <Save className="h-3.5 w-3.5" /> {guardando ? 'Guardando...' : 'Guardar borrador'}
+              <Save className="h-3.5 w-3.5" /> {guardando ? 'Guardando...' : 'Guardar'}
             </Button>
           </div>
         )}
-      </Card>
+      </div>
 
-      {/* Tabla escritorio */}
-      <Card className="hidden overflow-x-auto p-0 lg:block">
-        <table className="w-full border-collapse text-left text-[12.5px]">
-          <thead>
-            <tr className="border-b border-[var(--border-hairline)] bg-[var(--bg-deep)] text-[9.5px] uppercase tracking-[0.14em] text-[var(--ink-secondary)]">
-              <th className="px-3 py-3">Fecha</th>
-              <th className="px-3 py-3">Entrada (24h)</th>
-              <th className="px-3 py-3">Salida (24h)</th>
-              <th className="px-3 py-3 text-center">Franco</th>
-              <th className="px-3 py-3">Entré antes</th>
-              <th className="px-3 py-3">Me quedé desp.</th>
-              <th className="px-3 py-3">Gerente que pidió</th>
-              <th className="px-3 py-3 text-right">Real / Est.</th>
-              <th className="px-3 py-3 text-right"></th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-[var(--border-hairline)]">
-            {turnos.map((t, idx) => {
-              const pA = parsearDuracionExtra(t.extrasAntesStr);
-              const pD = parsearDuracionExtra(t.extrasDespuesStr);
-              return (
-                <tr
-                  key={`${t.fecha}-${idx}`}
-                  className={t.periodoCerrado ? 'bg-[var(--danger)]/10' : ''}
-                >
-                  <td className="px-3 py-2.5">
-                    <Input
-                      type="date"
-                      disabled={!esBorrador}
-                      value={t.fecha}
-                      onChange={(e) => actualizar(idx, { fecha: e.target.value })}
-                      className="min-h-[36px] w-[142px] font-mono-num text-xs"
-                    />
-                    <div className="mt-1 flex flex-wrap gap-1">
-                      <span className="text-[10.5px] text-[var(--ink-muted)]">
-                        {nombreDiaCorto(t.fecha)} {formatearFecha(t.fecha)}
-                      </span>
-                      {t.esFeriado && <Badge variant="amber">★</Badge>}
-                      {t.conflicto && <Badge variant="indigo">Existe</Badge>}
-                      {t.periodoCerrado && <Badge variant="danger">Cerrado</Badge>}
-                    </div>
-                  </td>
+      {/* Lista sencilla en líneas horizontales compactas */}
+      <Card className="overflow-x-auto p-0">
+        <div className="min-w-[820px] divide-y divide-[var(--border-hairline)]">
+          {/* Cabecera compacta */}
+          <div className="grid grid-cols-[150px_76px_76px_54px_78px_78px_1fr_115px_36px] items-center gap-2 bg-[var(--bg-deep)] px-3 py-2 text-[9.5px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-secondary)]">
+            <span>Fecha</span>
+            <span>Entrada</span>
+            <span>Salida</span>
+            <span className="text-center">Franco</span>
+            <span>Antes</span>
+            <span>Después</span>
+            <span>Gerente</span>
+            <span className="text-right">Real / Est.</span>
+            <span />
+          </div>
 
-                  <td className="px-3 py-2.5">
-                    <Input
-                      type="text"
-                      maxLength={5}
-                      placeholder="16:30"
-                      disabled={!esBorrador || t.esFranco}
-                      value={t.esFranco ? '' : (t.entrada ?? '')}
-                      onChange={(e) => actualizar(idx, { entrada: e.target.value })}
-                      className="min-h-[36px] w-[78px] font-mono-num text-xs"
-                    />
-                  </td>
-
-                  <td className="px-3 py-2.5">
-                    <Input
-                      type="text"
-                      maxLength={5}
-                      placeholder="21:00"
-                      disabled={!esBorrador || t.esFranco}
-                      value={t.esFranco ? '' : (t.salida ?? '')}
-                      onChange={(e) => actualizar(idx, { salida: e.target.value })}
-                      className="min-h-[36px] w-[78px] font-mono-num text-xs"
-                    />
-                  </td>
-
-                  <td className="px-3 py-2.5 text-center">
-                    <input
-                      type="checkbox"
-                      disabled={!esBorrador}
-                      checked={t.esFranco}
-                      onChange={(e) => actualizar(idx, { esFranco: e.target.checked })}
-                      className="h-4 w-4 accent-[var(--amber-glow)]"
-                    />
-                  </td>
-
-                  <td className="px-3 py-2.5">
-                    <Input
-                      type="text"
-                      placeholder="0:00"
-                      disabled={!esBorrador || t.esFranco}
-                      value={t.esFranco ? '' : t.extrasAntesStr}
-                      onChange={(e) => actualizar(idx, { extrasAntesStr: e.target.value })}
-                      className={`min-h-[36px] w-[82px] font-mono-num text-xs ${!pA.ok && !t.esFranco ? 'ring-2 ring-[var(--danger)]' : ''
-                        }`}
-                    />
-                    {!pA.ok && !t.esFranco && (
-                      <span className="mt-1 block max-w-[140px] text-[10px] text-[var(--accent-danger)]">
-                        {pA.error}
-                      </span>
-                    )}
-                  </td>
-
-                  <td className="px-3 py-2.5">
-                    <Input
-                      type="text"
-                      placeholder="0:00"
-                      disabled={!esBorrador || t.esFranco}
-                      value={t.esFranco ? '' : t.extrasDespuesStr}
-                      onChange={(e) => actualizar(idx, { extrasDespuesStr: e.target.value })}
-                      className={`min-h-[36px] w-[82px] font-mono-num text-xs ${!pD.ok && !t.esFranco ? 'ring-2 ring-[var(--danger)]' : ''
-                        }`}
-                    />
-                    {!pD.ok && !t.esFranco && (
-                      <span className="mt-1 block max-w-[140px] text-[10px] text-[var(--accent-danger)]">
-                        {pD.error}
-                      </span>
-                    )}
-                  </td>
-
-                  <td className="px-3 py-2.5">
-                    <Input
-                      placeholder="Nombre gerente"
-                      disabled={!esBorrador || t.esFranco}
-                      value={t.gerenteAutoriza ?? ''}
-                      onChange={(e) => actualizar(idx, { gerenteAutoriza: e.target.value })}
-                      className="min-h-[36px] min-w-[140px] text-xs"
-                    />
-                  </td>
-
-                  <td className="px-3 py-2.5 text-right font-mono-num">
-                    {t.esFranco ? (
-                      <span className="text-xs text-[var(--ink-muted)]">Franco</span>
-                    ) : (
-                      <>
-                        <div className="text-xs">
-                          {t.inicioReal || t.entrada}–{t.finReal || t.salida}
-                        </div>
-                        <div className="text-xs font-semibold text-[var(--amber-glow)]">
-                          {formatearPesos(t.importeEstimado)}
-                        </div>
-                      </>
-                    )}
-                  </td>
-
-                  <td className="px-3 py-2.5 text-right">
-                    {esBorrador && (
-                      <Button
-                        size="icon"
-                        variant="danger"
-                        aria-label="Quitar fila"
-                        onClick={() => eliminarFila(idx)}
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </Button>
-                    )}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </Card>
-
-      {/* Tarjetas táctiles móvil */}
-      <div className="space-y-3 lg:hidden">
-        {turnos.map((t, idx) => {
-          const pA = parsearDuracionExtra(t.extrasAntesStr);
-          const pD = parsearDuracionExtra(t.extrasDespuesStr);
-          return (
-            <Card key={`${t.fecha}-${idx}`} className="space-y-3 p-4">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <span className="font-mono-num text-sm font-semibold">
-                    {nombreDiaCorto(t.fecha)} {formatearFecha(t.fecha)}
-                  </span>
-                  {t.esFeriado && <Badge variant="amber">★</Badge>}
-                  {t.conflicto && <Badge variant="indigo">Existe</Badge>}
-                </div>
-                {esBorrador && (
-                  <Button size="icon" variant="danger" onClick={() => eliminarFila(idx)}>
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </Button>
-                )}
-              </div>
-
-              <div className="grid grid-cols-2 gap-2.5">
+          {turnos.map((t, idx) => {
+            const pA = parsearDuracionExtra(t.extrasAntesStr);
+            const pD = parsearDuracionExtra(t.extrasDespuesStr);
+            return (
+              <div
+                key={`${t.fecha}-${idx}`}
+                className={`grid grid-cols-[150px_76px_76px_54px_78px_78px_1fr_115px_36px] items-center gap-2 px-3 py-2 text-xs transition-colors hover:bg-[var(--bg-elevated)]/50 ${
+                  t.periodoCerrado ? 'bg-[var(--danger)]/10' : ''
+                }`}
+              >
                 <div>
-                  <span className="micro-label block">Fecha</span>
                   <Input
                     type="date"
                     disabled={!esBorrador}
                     value={t.fecha}
                     onChange={(e) => actualizar(idx, { fecha: e.target.value })}
+                    className="min-h-[34px] px-2 py-1 font-mono-num text-[11.5px]"
                   />
+                  <div className="mt-0.5 flex items-center gap-1 text-[10px] text-[var(--ink-muted)]">
+                    <span>
+                      {nombreDiaCorto(t.fecha)} {formatearFecha(t.fecha).slice(0, 5)}
+                    </span>
+                    {t.esFeriado && <span className="text-[var(--amber-glow)]">★</span>}
+                    {t.conflicto && <span className="text-[var(--accent-indigo)]">• existe</span>}
+                  </div>
                 </div>
-                <label className="flex items-center gap-2 self-end rounded-xl bg-[var(--bg-deep)] px-3 py-2.5 text-xs">
+
+                <Input
+                  type="text"
+                  maxLength={5}
+                  placeholder="16:30"
+                  disabled={!esBorrador || t.esFranco}
+                  value={t.esFranco ? '' : (t.entrada ?? '')}
+                  onChange={(e) => actualizar(idx, { entrada: e.target.value })}
+                  className="min-h-[34px] px-2 py-1 font-mono-num text-xs"
+                />
+
+                <Input
+                  type="text"
+                  maxLength={5}
+                  placeholder="21:00"
+                  disabled={!esBorrador || t.esFranco}
+                  value={t.esFranco ? '' : (t.salida ?? '')}
+                  onChange={(e) => actualizar(idx, { salida: e.target.value })}
+                  className="min-h-[34px] px-2 py-1 font-mono-num text-xs"
+                />
+
+                <div className="flex justify-center">
                   <input
                     type="checkbox"
                     disabled={!esBorrador}
@@ -602,112 +465,95 @@ export function TablaRevisionHorarios({
                     onChange={(e) => actualizar(idx, { esFranco: e.target.checked })}
                     className="h-4 w-4 accent-[var(--amber-glow)]"
                   />
-                  Es Franco / Libre
-                </label>
+                </div>
+
+                <Input
+                  type="text"
+                  placeholder="0:00"
+                  title={!pA.ok && !t.esFranco ? pA.error : 'Ej. 1:30 o 30'}
+                  disabled={!esBorrador || t.esFranco}
+                  value={t.esFranco ? '' : t.extrasAntesStr}
+                  onChange={(e) => actualizar(idx, { extrasAntesStr: e.target.value })}
+                  className={`min-h-[34px] px-2 py-1 font-mono-num text-xs ${
+                    !pA.ok && !t.esFranco ? 'ring-2 ring-[var(--danger)]' : ''
+                  }`}
+                />
+
+                <Input
+                  type="text"
+                  placeholder="0:00"
+                  title={!pD.ok && !t.esFranco ? pD.error : 'Ej. 0:45 o 45'}
+                  disabled={!esBorrador || t.esFranco}
+                  value={t.esFranco ? '' : t.extrasDespuesStr}
+                  onChange={(e) => actualizar(idx, { extrasDespuesStr: e.target.value })}
+                  className={`min-h-[34px] px-2 py-1 font-mono-num text-xs ${
+                    !pD.ok && !t.esFranco ? 'ring-2 ring-[var(--danger)]' : ''
+                  }`}
+                />
+
+                <Input
+                  placeholder="Gerente"
+                  disabled={!esBorrador || t.esFranco}
+                  value={t.gerenteAutoriza ?? ''}
+                  onChange={(e) => actualizar(idx, { gerenteAutoriza: e.target.value })}
+                  className="min-h-[34px] px-2.5 py-1 text-xs"
+                />
+
+                <div className="text-right font-mono-num leading-tight">
+                  {t.esFranco ? (
+                    <span className="text-[11px] text-[var(--ink-muted)]">Franco</span>
+                  ) : (
+                    <>
+                      <div className="text-[11px]">
+                        {t.inicioReal || t.entrada}–{t.finReal || t.salida}
+                      </div>
+                      <div className="text-[11.5px] font-semibold text-[var(--amber-glow)]">
+                        {formatearPesos(t.importeEstimado)}
+                      </div>
+                    </>
+                  )}
+                </div>
+
+                <div className="flex justify-end">
+                  {esBorrador && (
+                    <button
+                      type="button"
+                      aria-label="Quitar día"
+                      onClick={() => eliminarFila(idx)}
+                      className="grid h-8 w-8 cursor-pointer place-items-center rounded-full text-[var(--ink-muted)] hover:bg-[var(--danger)]/15 hover:text-[var(--accent-danger)]"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
               </div>
-
-              {!t.esFranco && (
-                <>
-                  <div className="grid grid-cols-2 gap-2.5">
-                    <div>
-                      <span className="micro-label block">Entrada (24h)</span>
-                      <Input
-                        type="text"
-                        maxLength={5}
-                        disabled={!esBorrador}
-                        className="font-mono-num"
-                        value={t.entrada ?? ''}
-                        onChange={(e) => actualizar(idx, { entrada: e.target.value })}
-                      />
-                    </div>
-                    <div>
-                      <span className="micro-label block">Salida (24h)</span>
-                      <Input
-                        type="text"
-                        maxLength={5}
-                        disabled={!esBorrador}
-                        className="font-mono-num"
-                        value={t.salida ?? ''}
-                        onChange={(e) => actualizar(idx, { salida: e.target.value })}
-                      />
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-2.5 rounded-xl bg-[var(--amber-soft)] p-3 ring-1 ring-[var(--border-amber)]">
-                    <div>
-                      <span className="micro-label block text-[var(--amber-glow)]">
-                        Entré antes (ej. 1:30)
-                      </span>
-                      <Input
-                        type="text"
-                        placeholder="0:00"
-                        disabled={!esBorrador}
-                        className="font-mono-num"
-                        value={t.extrasAntesStr}
-                        onChange={(e) => actualizar(idx, { extrasAntesStr: e.target.value })}
-                      />
-                      {!pA.ok && (
-                        <span className="mt-1 block text-[10.5px] text-[var(--accent-danger)]">
-                          {pA.error}
-                        </span>
-                      )}
-                    </div>
-                    <div>
-                      <span className="micro-label block text-[var(--amber-glow)]">
-                        Me quedé desp. (ej. 0:45)
-                      </span>
-                      <Input
-                        type="text"
-                        placeholder="0:00"
-                        disabled={!esBorrador}
-                        className="font-mono-num"
-                        value={t.extrasDespuesStr}
-                        onChange={(e) => actualizar(idx, { extrasDespuesStr: e.target.value })}
-                      />
-                      {!pD.ok && (
-                        <span className="mt-1 block text-[10.5px] text-[var(--accent-danger)]">
-                          {pD.error}
-                        </span>
-                      )}
-                    </div>
-                    <div className="col-span-2">
-                      <span className="micro-label block text-[var(--amber-glow)]">
-                        Gerente que lo pidió
-                      </span>
-                      <Input
-                        disabled={!esBorrador}
-                        placeholder="Nombre del gerente"
-                        value={t.gerenteAutoriza ?? ''}
-                        onChange={(e) => actualizar(idx, { gerenteAutoriza: e.target.value })}
-                      />
-                    </div>
-                  </div>
-                </>
-              )}
-            </Card>
-          );
-        })}
-      </div>
+            );
+          })}
+        </div>
+      </Card>
 
       {esBorrador && (
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-          <Button variant="danger" onClick={() => setDescartarOpen(true)}>
-            <XCircle className="h-4 w-4" /> Descartar borrador
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+          <Button variant="danger" size="sm" onClick={() => setDescartarOpen(true)}>
+            <XCircle className="h-3.5 w-3.5" /> Descartar
           </Button>
-          <div className="flex flex-wrap gap-2.5">
-            <Button variant="default" disabled={guardando} onClick={() => guardarCambios()}>
-              <Save className="h-4 w-4" /> Guardar y seguir después
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="default"
+              size="sm"
+              disabled={confirmando || turnos.length === 0 || hayCerrados}
+              onClick={() => confirmar(false)}
+            >
+              <CheckCircle2 className="h-3.5 w-3.5" />
+              Solo guardar horas
             </Button>
             <Button
               variant="amber"
-              size="lg"
               disabled={confirmando || turnos.length === 0 || hayCerrados}
-              onClick={confirmar}
+              onClick={() => confirmar(true)}
             >
-              <CheckCircle2 className="h-4 w-4" />
-              {confirmando
-                ? 'Confirmando...'
-                : `Confirmar ${turnos.length} jornadas e ir a recibos`}
+              <Receipt className="h-4 w-4" />
+              {confirmando ? 'Emitiendo...' : 'Confirmar y emitir recibo'}
             </Button>
           </div>
         </div>
@@ -717,7 +563,7 @@ export function TablaRevisionHorarios({
         open={descartarOpen}
         onOpenChange={setDescartarOpen}
         titulo="Descartar borrador"
-        mensaje="¿Seguro que querés descartar este borrador de quincena? No se guardará ninguna jornada."
+        mensaje="¿Seguro que querés descartar este borrador? No se guardará ninguna jornada."
         confirmarTexto="Descartar"
         peligro
         cargando={descartando}

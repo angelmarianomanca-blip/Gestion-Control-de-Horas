@@ -29,11 +29,13 @@ import type { ResumenBorradorHorarios } from '@/lib/servicios/importaciones-hora
 export function SubidorPdfHorarios({
   nombreDefault,
   mesDefault,
-  borradoresAbiertos = []
+  borradoresAbiertos = [],
+  historialConfirmadas = []
 }: {
   nombreDefault: string;
   mesDefault: string;
   borradoresAbiertos?: ResumenBorradorHorarios[];
+  historialConfirmadas?: ResumenBorradorHorarios[];
 }) {
   const router = useRouter();
   const [nombreObjetivo, setNombreObjetivo] = useState(nombreDefault);
@@ -147,47 +149,35 @@ export function SubidorPdfHorarios({
         }
       />
 
-      {/* Borradores de quincena abiertos */}
+      {/* Borradores de quincena abiertos en líneas compactas */}
       {borradoresAbiertos.length > 0 && (
-        <Card className="p-5">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <span className="micro-label flex items-center gap-1.5 text-[var(--amber-glow)]">
-                <Layers className="h-3.5 w-3.5" />
-                Borradores de quincena en curso
-              </span>
-              <p className="mt-0.5 text-xs text-[var(--ink-secondary)]">
-                Abrí un borrador guardado para anotar horas extras o elegilo abajo para sumarle otra semana.
-              </p>
-            </div>
-          </div>
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+        <Card className="p-4">
+          <span className="micro-label mb-2.5 flex items-center gap-1.5 text-[var(--amber-glow)]">
+            <Layers className="h-3.5 w-3.5" />
+            Borradores de quincena en curso
+          </span>
+          <div className="divide-y divide-[var(--border-hairline)] rounded-xl bg-[var(--bg-deep)]">
             {borradoresAbiertos.map((b) => (
               <div
                 key={b.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[var(--bg-deep)] p-4 ring-1 ring-[var(--border-hairline)]"
+                className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 text-xs hover:bg-[var(--bg-elevated)]/60"
               >
-                <div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-medium text-[var(--ink-primary)]">
-                      {b.nombreDetectado}
-                    </span>
-                    <Badge variant="amber">{b.cantidadTurnos} días</Badge>
-                    <Badge variant="teal">
-                      {b.archivosAgregados.length}{' '}
-                      {b.archivosAgregados.length === 1 ? 'archivo' : 'archivos'}
-                    </Badge>
-                  </div>
-                  <p className="mt-1 flex items-center gap-1.5 text-xs text-[var(--ink-secondary)]">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <span className="font-semibold text-[var(--ink-primary)]">{b.nombreDetectado}</span>
+                  <span className="flex items-center gap-1 text-[var(--ink-secondary)]">
                     <CalendarRange className="h-3.5 w-3.5" />
                     {b.desde && b.hasta
-                      ? `${formatearFecha(b.desde)} al ${formatearFecha(b.hasta)}`
+                      ? `${formatearFecha(b.desde)} – ${formatearFecha(b.hasta)}`
                       : b.archivoNombre}
-                  </p>
+                  </span>
+                  <Badge variant="amber">{b.cantidadTurnos} días</Badge>
+                  <Badge variant="teal">
+                    {b.archivosAgregados.length} {b.archivosAgregados.length === 1 ? 'sem.' : 'sems.'}
+                  </Badge>
                 </div>
                 <Button asChild size="sm" variant="primary">
                   <Link href={`/jornadas/importar/${b.id}`}>
-                    <FolderOpen className="h-3.5 w-3.5" /> Abrir borrador
+                    <FolderOpen className="h-3.5 w-3.5" /> Abrir
                   </Link>
                 </Button>
               </div>
@@ -363,6 +353,36 @@ export function SubidorPdfHorarios({
           </Button>
         </div>
       </Card>
+
+      {/* Historial de quincenas ya confirmadas para control permanente */}
+      {historialConfirmadas.length > 0 && (
+        <Card className="p-4">
+          <span className="micro-label mb-2.5 block text-[var(--ink-secondary)]">
+            Quincenas ya confirmadas (control histórico)
+          </span>
+          <div className="divide-y divide-[var(--border-hairline)] rounded-xl bg-[var(--bg-deep)]">
+            {historialConfirmadas.map((h) => (
+              <div
+                key={h.id}
+                className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 text-xs hover:bg-[var(--bg-elevated)]/60"
+              >
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <span className="font-medium text-[var(--ink-primary)]">{h.nombreDetectado}</span>
+                  <span className="text-[var(--ink-secondary)]">
+                    {h.desde && h.hasta
+                      ? `${formatearFecha(h.desde)} – ${formatearFecha(h.hasta)}`
+                      : h.archivoNombre}
+                  </span>
+                  <Badge variant="emerald">{h.cantidadTurnos} días confirmados</Badge>
+                </div>
+                <Button asChild size="sm" variant="ghost">
+                  <Link href={`/jornadas/importar/${h.id}`}>Ver detalle →</Link>
+                </Button>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
     </PaginaAnimada>
   );
 }

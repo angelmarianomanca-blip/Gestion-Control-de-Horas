@@ -2,6 +2,7 @@ import React from 'react';
 import { redirect } from 'next/navigation';
 import { Contenedor } from '@/components/ui/layout';
 import { JornadasCliente } from '@/components/jornadas/JornadasCliente';
+import { obtenerMesActualArgentina } from '@/lib/formato';
 import { obtenerUsuarioSesion } from '@/lib/http/sesion';
 import { listarJornadas } from '@/lib/servicios/jornadas';
 
@@ -16,7 +17,10 @@ export default async function PaginaJornadas({
   if (!usuario) redirect('/login');
 
   const sp = await searchParams;
-  const mes = sp.mes && /^\d{4}-(0[1-9]|1[0-2])$/.test(sp.mes) ? sp.mes : '2026-11';
+  const mes =
+    sp.mes && /^\d{4}-(0[1-9]|1[0-2])$/.test(sp.mes)
+      ? sp.mes
+      : obtenerMesActualArgentina();
 
   const { data, resumen } = await listarJornadas(usuario, { mes });
 

@@ -4,7 +4,10 @@ import { Contenedor } from '@/components/ui/layout';
 import { SubidorPdfHorarios } from '@/components/jornadas/SubidorPdfHorarios';
 import { obtenerMesActualArgentina } from '@/lib/formato';
 import { obtenerUsuarioSesion } from '@/lib/http/sesion';
-import { listarBorradoresHorarios } from '@/lib/servicios/importaciones-horarios';
+import {
+  listarBorradoresHorarios,
+  listarHistorialHorarios
+} from '@/lib/servicios/importaciones-horarios';
 import { obtenerPerfil } from '@/lib/servicios/perfiles';
 
 export const dynamic = 'force-dynamic';
@@ -13,9 +16,10 @@ export default async function PaginaImportarHorarios() {
   const usuario = await obtenerUsuarioSesion();
   if (!usuario) redirect('/login');
 
-  const [perfil, borradores] = await Promise.all([
+  const [perfil, borradores, historial] = await Promise.all([
     obtenerPerfil(usuario),
-    listarBorradoresHorarios(usuario)
+    listarBorradoresHorarios(usuario),
+    listarHistorialHorarios(usuario)
   ]);
 
   return (
@@ -24,6 +28,7 @@ export default async function PaginaImportarHorarios() {
         nombreDefault={perfil?.nombrePlanilla || usuario.nombre}
         mesDefault={obtenerMesActualArgentina()}
         borradoresAbiertos={borradores}
+        historialConfirmadas={historial}
       />
     </Contenedor>
   );

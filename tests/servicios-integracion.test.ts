@@ -26,6 +26,7 @@ import {
   obtenerLiquidacionPorId
 } from '@/lib/servicios/liquidaciones';
 import { crearUsuario, listarUsuarios } from '@/lib/servicios/usuarios';
+import { registrarCuenta } from '@/lib/servicios/autenticacion';
 import { ejecutarSeed, FILAS_NOVIEMBRE_2026 } from '@/scripts/seed';
 
 let dbFile = '';
@@ -222,5 +223,49 @@ describe('Tests de integración de servicios contra SQLite temporal (Sección 12
     const cerrada = await cerrarLiquidacion(trab1, lNovQ2.id!);
     expect(cerrada.estado).toBe('cerrada');
     expect(cerrada.totales.neto).toBeGreaterThan(0);
+    expect(cerrada.jornadasDetalle.length).toBeGreaterThanOrEqual(1);
+    expect(cerrada.jornadasDetalle.some((x) => x.fecha === '2026-11-29')).toBe(true);
+  });
+
+  it('Registro dinámico multiusuario con aislamiento total y control de horas en recibo', async () => {
+    const regA = await registrarCuenta({
+      nombre: 'Usuario Uno',
+      email: 'uno@sigch.test',
+      password: 'Password1234!',
+      codigoPuesto: 29,
+      fechaIngreso: '2024-01-10'
+    });
+    const regB = await registrarCuenta({
+      nombre: 'Usuario Dos',
+      email: 'dos@sigch.test',
+      password: 'Password1234!',
+      codigoPuesto: 30,
+      fechaIngreso: '2023-05-01'
+    });
+
+    const sesA: UsuarioSesion = { ...regA, activo: true };
+    const sesB: UsuarioSesion = { ...regB, activo: true };
+
+    await crearJornada(sesA, {
+      fecha: '2026-11-05',
+      tipo: 'trabajada',
+      programadoInicio: '16:00',
+      programadoFin: '21:00',
+      extrasDespuesMin: 30,
+      gerenteAutoriza: 'Matías'
+    });
+
+    const liqA = await crearLiquidacion(sesA, { periodo: '2026-11', tipo: 'q1' });
+    expect(liqA.jornadasDetalle).toHaveLength(1);
+    expect(liqA.jornadasDetalle[0].fecha).toBe('2026-11-05');
+    expect(liqA.jornadasDetalle[0].gerenteAutoriza).toBe('Matías');
+
+    // Usuario B no ve ninguna jornada ni liquidación de Usuario A
+    const { data: jornadasB } = await listarJornadas(sesB, { mes: '2026-11' });
+    expect(jornadasB).toHaveLength(0);
+    await expect(obtenerLiquidacionPorId(sesB, liqA.id!)).rejects.toMatchObject({
+      status: 404,
+      code: 'NO_ENCONTRADO'
+    });
   });
 });

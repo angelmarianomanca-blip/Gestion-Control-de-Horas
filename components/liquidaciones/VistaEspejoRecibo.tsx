@@ -1,10 +1,12 @@
 'use client';
 
 import React, { useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
 import {
   Ban,
+  CalendarClock,
   CheckCircle2,
   Download,
   Eye,
@@ -389,6 +391,75 @@ export function VistaEspejoRecibo({
           </div>
         </div>
       </motion.section>
+
+      {/* Detalle permanente de TODAS las horas cargadas para controlar este recibo */}
+      <Card className="p-4 sm:p-5">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <span className="micro-label flex items-center gap-1.5 text-[var(--amber-glow)]">
+              <CalendarClock className="h-3.5 w-3.5" />
+              Control de horas cargadas en este recibo ({detalle.jornadasDetalle.length} días)
+            </span>
+            <p className="mt-0.5 text-xs text-[var(--ink-secondary)]">
+              Todas las jornadas de esta quincena quedan guardadas acá junto a tu recibo para que siempre puedas controlarlas.
+            </p>
+          </div>
+          <Button asChild size="sm" variant="ghost" className="no-print">
+            <Link href={`/jornadas?mes=${detalle.periodo}`}>Ver mes completo →</Link>
+          </Button>
+        </div>
+
+        {detalle.jornadasDetalle.length === 0 ? (
+          <p className="rounded-xl bg-[var(--bg-deep)] px-4 py-3 text-xs text-[var(--ink-muted)]">
+            No hay jornadas cargadas en este tramo.
+          </p>
+        ) : (
+          <div className="divide-y divide-[var(--border-hairline)] overflow-x-auto rounded-xl bg-[var(--bg-deep)]">
+            {detalle.jornadasDetalle.map((j) => {
+              const extMin = j.extrasAntesMin + j.extrasDespuesMin;
+              return (
+                <div
+                  key={`${j.fecha}-${j.id}`}
+                  className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-3.5 py-2.5 text-xs hover:bg-[var(--bg-elevated)]/60"
+                >
+                  <div className="flex items-center gap-2.5">
+                    <span className="font-mono-num w-[96px] font-semibold text-[var(--ink-primary)]">
+                      {j.diaCorto} {formatearFecha(j.fecha).slice(0, 5)}
+                    </span>
+                    {j.tipo === 'trabajada' ? (
+                      <span className="font-mono-num text-[var(--ink-primary)]">
+                        {j.inicio}–{j.fin}
+                      </span>
+                    ) : (
+                      <Badge variant="default">
+                        {j.tipo === 'franco' ? 'Franco' : j.tipo.replace('_', ' ')}
+                      </Badge>
+                    )}
+                    {j.esFeriado && <Badge variant="amber">★ Feriado</Badge>}
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-3">
+                    {extMin > 0 && (
+                      <span className="font-mono-num text-[var(--amber-glow)]">
+                        +{formatearMinutos(extMin)} extra
+                        {j.gerenteAutoriza ? ` (${j.gerenteAutoriza})` : ''}
+                      </span>
+                    )}
+                    {j.centesimasNocturnas > 0 && (
+                      <span className="font-mono-num text-[var(--accent-indigo)]">
+                        Noct {formatearHoras(j.centesimasNocturnas)}
+                      </span>
+                    )}
+                    <span className="font-mono-num min-w-[56px] text-right font-semibold text-[var(--ink-primary)]">
+                      {j.tipo === 'trabajada' ? formatearHoras(j.centesimasTotales) : '—'}
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </Card>
 
       {/* Panel de conciliación contra recibo oficial (solo para liquidaciones guardadas) */}
       {!soloSimulacion && detalle.id && detalle.estado !== 'anulada' && (
